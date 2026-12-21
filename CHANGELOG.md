@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Make the static day and night tray icons larger and easier to read, with a simplified S-shaped river. The animated popup is unchanged.
+
 ## 0.2.0
 
 - Native Omarchy tray popup for editing the schedule, pausing rotation, and reviewing themes in place.
