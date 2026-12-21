@@ -12,7 +12,7 @@ Canonical repository: [cybermails/theme-scheduler](https://github.com/cybermails
 omarchy plugin add https://github.com/cybermails/theme-scheduler.git --enable
 ```
 
-Choose **tray** if Omarchy asks where to place the widget. Open the tray drawer and look for a mountain-and-river icon: a **sun** during the light cycle, or a **crescent and stars** during the dark cycle. The tray icon is static; opening the popup animates the sun or moon rising behind the ridge if Omarchy animations are enabled.
+Choose **tray** if Omarchy asks where to place the widget. Open the tray drawer and look for a mountain and river with a **sun** during the light cycle or a **crescent and stars** during the dark cycle. The tray icon is static; opening the popup animates the sun or moon rising behind the ridge if Omarchy animations are enabled.
 
 - **Left-click** for **Schedule**. Edit the schedule or select **Resume** to start rotation. A fresh install starts paused.
 - **Right-click** for **Theme review**. Select **Rescan themes**, then choose **Use as light**, **Use as dark**, or **Ignore** for themes that need a decision.
