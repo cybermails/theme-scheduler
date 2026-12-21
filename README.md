@@ -19,7 +19,9 @@ Choose **tray** if Omarchy asks where to place the widget. Open the tray drawer 
 
 The startup scan stays quiet. If no themes qualify for a period, the current theme stays in place. If the icon isn't in the tray, run `omarchy bar put io.github.cybermails.theme-scheduler --section tray`. To uninstall, run `omarchy plugin remove io.github.cybermails.theme-scheduler`.
 
-Packaged themes with a clear palette can enter the rotation automatically. For third-party themes and custom overlays, the palette is only a suggestion: approve only themes from sources you trust. A replaced theme folder needs a new approval. Approval is not a security scan and does not verify changes made inside an existing theme folder. Linked theme folders are skipped.
+Packaged themes with a clear palette can enter the rotation automatically. For third-party themes and custom overlays, approve only themes from sources you trust. The scheduler fingerprints theme files, including nested files, the base theme, and relevant backgrounds, and checks the fingerprint again just before asking Omarchy to switch themes. Changes and older approvals require a fresh review. Ignore decisions are preserved.
+
+To keep scans bounded, a review covers at most 4,096 entries, 16 nested directory levels, 128 MiB per file, and 256 MiB total per theme. A fingerprint also has a time limit. Themes that cannot be verified, including linked or unreadable content, stay out of automatic rotation. Approval detects changes; it is not a security scan. Avoid editing a theme while Omarchy is applying it.
 
 ## Change the schedule
 

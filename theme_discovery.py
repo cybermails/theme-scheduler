@@ -13,6 +13,7 @@ import tempfile
 import time
 import tomllib
 from scheduler_options import build_schedule, in_range, SLUG, TIME
+from theme_fingerprint import fingerprint, PREFIX
 
 HOME = Path.home()
 OMARCHY = Path(os.environ.get('OMARCHY_PATH') or '/usr/share/omarchy')
@@ -90,6 +91,20 @@ def theme_stamp(slug):
             installed = True
         entries.append(f'{label}:{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}')
     return '|'.join(entries) if installed else None
+
+
+def approval_stamp(slug, deadline=float('inf')):
+    if not theme_stamp(slug):
+        return None
+    layers = [('base', OMARCHY / 'themes', (slug,), False),
+              ('overlay', CUSTOM, (slug,), True),
+              ('user-backgrounds', CUSTOM.parent / 'backgrounds', (slug,), False)]
+    if PACKAGED != OMARCHY / 'themes':
+        layers.append(('packaged-backgrounds', PACKAGED, (slug, 'backgrounds'), False))
+    try:
+        return fingerprint(layers, deadline)
+    except (OSError, ValueError):
+        return None
 
 
 def read_schedule_input():
@@ -212,37 +227,54 @@ def valid_choice(value):
             and isinstance(value.get('stamp'), str) and len(value['stamp']) < 256))
 
 
-def rotation_mode(slug, stamp, choice):
+def rotation_mode(slug, sources, choice, stamp=None):
     if choice == 'ignore':
         return 'ignore'
-    if isinstance(choice, dict) and choice['stamp'] == stamp:
-        return choice['mode']
+    if isinstance(choice, dict):
+        return choice['mode'] if stamp and choice['stamp'] == stamp else None
+    if choice in MODES:
+        return None
     # A custom overlay can shadow a packaged theme with the same name.
-    parts = dict(part.split(':', 1) for part in stamp.split('|'))
+    parts = dict(part.split(':', 1) for part in sources.split('|'))
     if 'custom' in parts or not parts.get('packaged') or parts.get('omarchy') != parts['packaged']:
         return None
     return classify(slug)
 
 
-def scan():
+def scan(review_items=False):
     names = sorted(set(capture(['omarchy-theme-list', '--folders'], 8).splitlines()))
     if len(names) > 512:
         raise ValueError('too many installed themes to review safely')
     choices = read_choices()
     excluded = set(schedule_settings()['excludeThemes'])
     result = {'light': [], 'dark': [], 'pending': []}
+    items, blocked = [], 0
     deadline = time.monotonic() + 6
     for slug in names:
         if time.monotonic() > deadline:
             raise TimeoutError('theme scan timed out')
         if not SLUG.fullmatch(slug) or slug in excluded:
             continue
-        stamp = theme_stamp(slug)
-        if not stamp:
+        sources = theme_stamp(slug)
+        if not sources:
             continue
-        mode = rotation_mode(slug, stamp, choices.get(slug))
+        choice = choices.get(slug)
+        checked = isinstance(choice, dict) and choice['stamp'].startswith(PREFIX)
+        stamp = approval_stamp(slug, deadline) if checked else None
+        mode = rotation_mode(slug, sources, choice, stamp)
         if mode != 'ignore':
             result[mode or 'pending'].append(slug)
+        if review_items and mode is None:
+            stamp = stamp if checked else approval_stamp(slug, deadline)
+            if stamp:
+                items.append({'slug': slug, 'stamp': stamp, 'hint': classify(slug) or ''})
+            else:
+                blocked += 1
+    if time.monotonic() >= deadline:
+        raise TimeoutError('theme scan timed out')
+    if review_items:
+        return {'items': items, 'blockedCount': blocked,
+                'lightCount': len(result['light']), 'darkCount': len(result['dark'])}
     return result
 
 
@@ -273,7 +305,7 @@ def atomic_json(target, value):
 def review(slug):
     if slug not in scan()['pending']:
         return
-    stamp = theme_stamp(slug)
+    stamp = approval_stamp(slug)
     if stamp is None:
         return
     hint = classify(slug)
@@ -300,10 +332,12 @@ def save_choice(slug, stamp, answer):
         if not stat.S_ISREG(os.fstat(lock.fileno()).st_mode):
             raise ValueError('invalid choices lock')
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if theme_stamp(slug) != stamp or slug in schedule_settings()['excludeThemes']:
+        sources = theme_stamp(slug)
+        if not sources or slug in schedule_settings()['excludeThemes']:
             return False
         choices = read_choices()
-        if rotation_mode(slug, stamp, choices.get(slug)) is not None:
+        current = approval_stamp(slug)
+        if not current or current != stamp or rotation_mode(slug, sources, choices.get(slug), current) is not None:
             return False
         choices[slug] = 'ignore' if answer == 'ignore' else {'mode': answer, 'stamp': stamp}
         save_json(CHOICES, choices)
@@ -311,19 +345,16 @@ def save_choice(slug, stamp, answer):
 
 
 def popup_review():
-    result = scan()
-    items = []
-    for slug in result['pending']:
-        stamp = theme_stamp(slug)
-        if stamp:
-            items.append({'slug': slug, 'stamp': stamp, 'hint': classify(slug) or ''})
-    return {'items': items, 'lightCount': len(result['light']), 'darkCount': len(result['dark'])}
+    return scan(review_items=True)
 
 
 def apply_theme(slug, mode):
-    stamp = theme_stamp(slug)
-    if (not stamp or slug in schedule_settings()['excludeThemes']
-            or rotation_mode(slug, stamp, read_choices().get(slug)) != mode):
+    sources = theme_stamp(slug)
+    if not sources or slug in schedule_settings()['excludeThemes']:
+        return 2
+    choice = read_choices().get(slug)
+    stamp = approval_stamp(slug) if isinstance(choice, dict) and choice['stamp'].startswith(PREFIX) else None
+    if rotation_mode(slug, sources, choice, stamp) != mode:
         return 2
     setter = str(OMARCHY / 'bin/omarchy-theme-set')
     os.execv(setter, [setter, slug])

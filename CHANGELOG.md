@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bind explicit theme approvals to a bounded fingerprint of theme files and relevant backgrounds. If approved content changes, the scheduler skips it until it is reviewed again. Older approvals require one new review; ignored themes stay ignored.
+
 ## 0.2.1
 
 - Make the static day and night tray icons larger and easier to read, with a simplified S-shaped river. The animated popup is unchanged.
