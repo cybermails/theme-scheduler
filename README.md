@@ -12,7 +12,7 @@
 
 - **Next wallpaper** changes the background within your current theme. **Next theme** moves to the next eligible theme in your selected pool. Both work while paused without turning automatic rotation back on.
 - **Scheduled** uses light themes by day and dark themes by night. **Light only** and **Dark only** use one pool around the clock. The rotation interval and configured boundaries still control when automatic switches happen.
-- The tray sun or moon keeps its shape but changes color when automatic rotation is paused. Open the popup to see the current status and controls.
+- The tray and popup show a sun for **Light only** and a moon for **Dark only**, regardless of the time. The tray icon changes color when automatic rotation is paused. Open the popup to see the current status and controls.
 
 ## Quick start
 
@@ -39,13 +39,13 @@ The defaults are light from **08:00**, dark from **18:00**, and a new theme ever
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `mode` | `"fixed"` | Use fixed times, or set `"solar"` for approximate local sunrise and sunset. |
+| `mode` | `"fixed"` | Use fixed times, or set `"solar"` to estimate sunrise and sunset from the system time zone. |
 | `rotationPool` | `"scheduled"` | Use the day/night pools, or use `"light"` or `"dark"` at all times. |
 | `intervalMinutes` | `30` | A whole number from 5 to 720. Boundaries still take priority over the interval. |
 | `dayStart` / `nightStart` | `"08:00"` / `"18:00"` | Two different local times in 24-hour `HH:mm` format. Also used as the fallback in solar mode. |
 | `excludeThemes` | `[]` | List theme folder names from `omarchy theme list --folders` to skip without uninstalling them. |
 
-**Solar mode:** Enter latitude and longitude in the popup or set them as numbers in your private schedule file. Approximate coordinates for a nearby city are enough. Use decimal degrees, with negative numbers for south or west. The plugin calculates sunrise and sunset offline and displays times in the computer's local time zone, including daylight saving. If the coordinates are missing or a location doesn't have both events, it uses the fixed times. The coordinates stay in the local settings file and aren't printed by the status command. Use fixed mode if you'd rather not supply a location.
+**Solar mode:** No coordinates are required. The scheduler uses the current date and the reference location for your system time zone from the installed time-zone database. The estimate can differ from actual sunrise or sunset elsewhere in the same zone. If your time zone has no reference location (for example, UTC), or sunrise/sunset is unavailable, the scheduler uses your fixed fallback times. No network or location permission is needed.
 
 The popup reloads the schedule on save. If you edit the file by hand, restart Omarchy Shell or run `omarchy-shell io.github.cybermails.theme-scheduler reload`. The `status` command shows the effective schedule, interval, and any fallback warning.
 

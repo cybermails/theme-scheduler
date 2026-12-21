@@ -51,8 +51,6 @@ FocusScope {
     day.text = values.dayStart
     night.text = values.nightStart
     interval.text = String(values.intervalMinutes)
-    latitude.text = values.latitude === undefined ? "" : String(values.latitude)
-    longitude.text = values.longitude === undefined ? "" : String(values.longitude)
   }
 
   function save() {
@@ -67,15 +65,7 @@ FocusScope {
       root.scheduleMessage = t("invalidInterval")
       return
     }
-    var coord = /^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/
-    var lat = latitude.text.trim(), lon = longitude.text.trim()
-    if (root.solar && (!coord.test(lat) || !coord.test(lon) || Math.abs(Number(lat)) > 90 || Math.abs(Number(lon)) > 180)) {
-      root.scheduleMessage = t("invalidCoordinates")
-      return
-    }
     var values = { mode: root.solar ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every), rotationPool: root.rotationPool }
-    if (coord.test(lat) && Math.abs(Number(lat)) <= 90) values.latitude = Number(lat)
-    if (coord.test(lon) && Math.abs(Number(lon)) <= 180) values.longitude = Number(lon)
     root.saveRequested(values)
   }
 
@@ -199,10 +189,6 @@ FocusScope {
           Field { id: night; Layout.fillWidth: true; Accessible.name: root.t("nightStart"); placeholderText: "18:00"; maximumLength: 5 }
           Muted { text: root.t("interval"); Layout.columnSpan: 2; Layout.fillWidth: true }
           Field { id: interval; Layout.columnSpan: 2; Layout.fillWidth: true; Accessible.name: root.t("interval"); placeholderText: "30"; maximumLength: 3; inputMethodHints: Qt.ImhDigitsOnly }
-          Muted { visible: root.solar; text: root.t("latitude"); Layout.fillWidth: true }
-          Muted { visible: root.solar; text: root.t("longitude"); Layout.fillWidth: true }
-          Field { id: latitude; visible: root.solar; Layout.fillWidth: true; Accessible.name: root.t("latitude"); maximumLength: 14; inputMethodHints: Qt.ImhFormattedNumbersOnly }
-          Field { id: longitude; visible: root.solar; Layout.fillWidth: true; Accessible.name: root.t("longitude"); maximumLength: 14; inputMethodHints: Qt.ImhFormattedNumbersOnly }
         }
         Muted { Layout.fillWidth: true; text: root.t(root.solar ? "localOnly" : "clockHelp") }
         Muted { Layout.fillWidth: true; visible: root.scheduleMessage !== ""; text: root.scheduleMessage }

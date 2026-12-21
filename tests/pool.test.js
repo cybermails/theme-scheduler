@@ -10,3 +10,9 @@ test('light-only uses light themes at night without changing the next boundary s
 test('dark-only uses dark themes during the day', () => {
     assert.equal(model.themeForSlot({...plan, rotationPool:'dark'}, '08:00', discovery), 'dusk');
 });
+test('icon follows a forced pool and follows the clock in scheduled mode', () => {
+    assert.equal(model.iconPeriod(plan, '23:30'), 'day');
+    assert.equal(model.iconPeriod({...plan, rotationPool:'dark'}, '12:00'), 'night');
+    assert.equal(model.iconPeriod({...plan, rotationPool:'scheduled'}, '12:00'), 'day');
+    assert.equal(model.iconPeriod({...plan, rotationPool:'scheduled'}, '23:30'), 'night');
+});

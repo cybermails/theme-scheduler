@@ -307,6 +307,7 @@ Item {
         lastSlotKey: root.lastSlotKey,
         currentTheme: currentTheme,
         currentPeriod: currentPeriod,
+        iconPeriod: schedule ? ScheduleModel.iconPeriod(schedule, now) : "",
         discoveryReady: root.discoveryReady,
         themeCounts: {light: root.discovered.light.length, dark: root.discovered.dark.length,
                       pending: root.discovered.pending.length},

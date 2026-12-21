@@ -8,6 +8,17 @@ from scheduler_options import build_schedule, solar_events
 
 
 class SettingsTests(unittest.TestCase):
+    def test_solar_uses_timezone_without_coordinates(self):
+        result = build_schedule({'mode':'solar'}, date(2026, 1, 15), ZoneInfo('Pacific/Auckland'))
+        self.assertEqual(result['mode'], 'solar')
+        self.assertEqual(len(result['boundaries']), 6)
+        self.assertNotIn('Pacific/Auckland', json.dumps(result))
+
+    def test_timezone_without_reference_location_uses_fixed_times(self):
+        result = build_schedule({'mode':'solar'}, date(2026, 1, 15), ZoneInfo('Etc/UTC'))
+        self.assertEqual(result['mode'], 'fixed')
+        self.assertIn('time zone', result['warning'])
+
     def test_fixed_defaults_and_custom_options(self):
         self.assertEqual(build_schedule({}, date(2026, 4, 1))['intervalMinutes'], 30)
         result = build_schedule({'intervalMinutes': 15, 'dayStart': '09:15', 'nightStart': '20:20',
@@ -35,10 +46,10 @@ class SettingsTests(unittest.TestCase):
 
     def test_solar_keeps_yesterdays_sunset_and_falls_back_at_poles(self):
         with patch('scheduler_options.solar_events', side_effect=[None, None, None]):
-            result = build_schedule({'mode':'solar', 'latitude':89, 'longitude':0}, date(2026, 6, 20))
+            result = build_schedule({'mode':'solar'}, date(2026, 6, 20), ZoneInfo('Pacific/Auckland'))
         self.assertEqual(result['mode'], 'fixed')
         self.assertEqual([e['time'] for e in result['boundaries']], ['08:00', '18:00'])
-        result = build_schedule({'mode':'solar', 'latitude':0, 'longitude':0}, date(2026, 6, 20), ZoneInfo('UTC'))
+        result = build_schedule({'mode':'solar'}, date(2026, 6, 20), ZoneInfo('Pacific/Auckland'))
         self.assertEqual(result['mode'], 'solar')
         self.assertEqual([e['dayOffset'] for e in result['boundaries']], [-1, -1, 0, 0, 1, 1])
         self.assertNotIn('latitude', result)

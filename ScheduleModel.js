@@ -70,6 +70,14 @@ function poolForPeriod(schedule, period) {
   return period === 'day' ? 'light' : 'dark'
 }
 
+function iconPeriod(schedule, now) {
+  var period = activePeriod(schedule, now)
+  if (!schedule) return period
+  if (schedule.rotationPool === 'light') return 'day'
+  if (schedule.rotationPool === 'dark') return 'night'
+  return period
+}
+
 function themeForSlot(schedule, now, discovered) {
   var current = slot(schedule, now)
   if (!current || !discovered) return ''
@@ -84,5 +92,5 @@ function nextSlotChange(schedule, now) {
 
 if (typeof module !== 'undefined') {
   module.exports = { parseSchedule: parseSchedule, slot: slot, activePeriod: activePeriod,
-                     themeForSlot: themeForSlot, nextSlotChange: nextSlotChange }
+                     iconPeriod: iconPeriod, themeForSlot: themeForSlot, nextSlotChange: nextSlotChange }
 }

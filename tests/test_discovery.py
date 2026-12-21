@@ -94,8 +94,7 @@ class DiscoveryTests(unittest.TestCase):
         path = self.home / 'config/omarchy/io.github.cybermails.theme-scheduler/schedule.json'
         path.parent.mkdir(parents=True)
         path.write_text('{"excludeThemes":["hidden"]}')
-        settings = {'mode':'solar', 'dayStart':'07:15', 'nightStart':'19:30', 'intervalMinutes':45,
-                    'latitude':51.5, 'longitude':-0.1}
+        settings = {'mode':'solar', 'dayStart':'07:15', 'nightStart':'19:30', 'intervalMinutes':45}
         args = ['/usr/bin/python3', '-B', str(HELPER), 'popup-save']
         subprocess.run(args, env=self.env, input=json.dumps(settings) + '\n', text=True, check=True, capture_output=True)
         saved = json.loads(self.helper('popup-settings'))['settings']

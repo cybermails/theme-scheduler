@@ -118,7 +118,7 @@ BarWidget {
       height: width
       scale: button.pressScale
       ink: root.statusLoaded && !root.schedulerEnabled ? button.activeColor : button.foreground
-      period: root.schedulerStatus.currentPeriod || ""
+      period: root.schedulerStatus.iconPeriod || ""
     }
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.LeftButton) root.showTab(false)
@@ -140,7 +140,7 @@ BarWidget {
       id: pane
       anchors.fill: parent
       popupOpen: root.opened
-      currentPeriod: root.schedulerStatus.currentPeriod || ""
+      currentPeriod: root.schedulerStatus.iconPeriod || ""
       statusLoaded: root.statusLoaded
       schedulerEnabled: root.schedulerEnabled
       toggleBusy: toggleProcess.running || settleTimer.running

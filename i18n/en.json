@@ -27,9 +27,7 @@
   "fallbackDay": "Fallback light time",
   "fallbackNight": "Fallback dark time",
   "interval": "Switch interval (minutes)",
-  "latitude": "Latitude",
-  "longitude": "Longitude",
-  "localOnly": "Approximate coordinates stay on this computer.",
+  "localOnly": "Estimates use the system time zone’s reference location. No location is sent anywhere.",
   "clockHelp": "Times follow your local clock. Each period starts its rotation over.",
   "save": "Save schedule",
   "saving": "Saving…",
@@ -58,6 +56,5 @@
   "decisionFailed": "That theme changed or couldn’t be saved. Rescan to continue.",
   "decisionSaved": "Review saved.",
   "invalidTime": "Enter two different times in HH:mm format.",
-  "invalidInterval": "Enter a whole interval from 5 to 720 minutes.",
-  "invalidCoordinates": "Enter latitude from −90 to 90 and longitude from −180 to 180."
+  "invalidInterval": "Enter a whole interval from 5 to 720 minutes."
 }

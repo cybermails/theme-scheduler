@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from scheduler_options import build_schedule, in_range, SLUG, TIME
+from scheduler_options import build_schedule, SLUG, TIME
 from theme_fingerprint import fingerprint, PREFIX
 
 HOME = Path.home()
@@ -136,9 +136,6 @@ def popup_settings():
     settings = {'mode': 'solar' if raw.get('mode') == 'solar' else 'fixed',
                 'dayStart': fixed['boundaries'][0]['time'], 'nightStart': fixed['boundaries'][1]['time'],
                 'intervalMinutes': fixed['intervalMinutes'], 'rotationPool': fixed['rotationPool'], 'excludeThemes': fixed['excludeThemes']}
-    for key, limit in (('latitude', 90), ('longitude', 180)):
-        if in_range(raw.get(key), -limit, limit):
-            settings[key] = raw[key]
     return {'settings': settings, 'warning': schedule_settings()['warning']}
 
 
@@ -159,13 +156,6 @@ def popup_save():
         raise ValueError('Choose a rotation pool.')
     settings = {'rotationPool': pool, 'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
                 'excludeThemes': schedule_settings()['excludeThemes']}
-    for key, limit in (('latitude', 90), ('longitude', 180)):
-        value = data.get(key)
-        if value is None and data['mode'] == 'fixed':
-            continue
-        if not in_range(value, -limit, limit):
-            raise ValueError('Enter valid latitude and longitude for sunrise/sunset.')
-        settings[key] = value
     CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = CONFIG.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:

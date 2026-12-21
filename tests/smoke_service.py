@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
     env = {**os.environ, 'HOME': directory, 'XDG_STATE_HOME': str(base / 'state'),
            'XDG_CONFIG_HOME': str(base / 'config'), 'XDG_RUNTIME_DIR': str(runtime),
            'QT_QPA_PLATFORM': 'offscreen', 'PATH': f'{bin_dir}:/usr/bin', 'OMARCHY_PATH': directory,
-           'OMARCHY_PACKAGED_THEMES_PATH': str(base / 'themes'), 'TZ': 'UTC'}
+           'OMARCHY_PACKAGED_THEMES_PATH': str(base / 'themes'), 'TZ': 'America/New_York'}
     env.pop('QS_CONFIG_PATH', None)
     env.pop('QS_CONFIG_NAME', None)
     env.pop('DBUS_SESSION_BUS_ADDRESS', None)
@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert 'Review new theme: unclear' in (base / 'notices').read_text()
             settings.write_text('{"rotationPool":"light"}')
             assert ipc('reload') == 'reloaded'
-            await_status(lambda s: s['rotationPool'] == 'light')
+            assert await_status(lambda s: s['rotationPool'] == 'light')['iconPeriod'] == 'day'
             assert ipc('nextWallpaper') == 'working'
             await_status(lambda s: s['manualResult'] == 'wallpaperDone' and not s['enabled'])
             assert (base / 'wallpaper-calls').read_text().strip() == 'wallpaper'
@@ -95,9 +95,10 @@ with tempfile.TemporaryDirectory() as directory:
             status = await_status(lambda s: s['running'] and (base / 'calls').is_file() and enabled_file.is_file())
             assert (base / 'calls').read_text().strip() == status['currentTheme']
             assert enabled_file.read_text().strip() == 'true'
-            settings.write_text('{"mode":"solar","intervalMinutes":20,"latitude":0,"longitude":0}')
+            settings.write_text('{"mode":"solar","intervalMinutes":20,"rotationPool":"dark"}')
             assert ipc('reload') == 'reloaded'
             status = await_status(lambda s: s['scheduleMode'] == 'solar')
+            assert status['iconPeriod'] == 'night'
             assert status['intervalMinutes'] == 20 and len(status['schedule']) == 2, status
             assert not status['scheduleWarning'] and 'latitude' not in status and 'longitude' not in status, status
             state_folder = enabled_file.parent
