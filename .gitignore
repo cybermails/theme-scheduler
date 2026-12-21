@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.log
+*.bak
+*~
+enabled.json
+theme-choices.json
+choices.lock
+.DS_Store

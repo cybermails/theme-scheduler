@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.cybermails.theme-scheduler",
+  "name": "Theme Scheduler",
+  "version": "0.2.0",
+  "author": "cybermails",
+  "description": "Rotate light themes by day and dark themes by night, with automatic palette detection and a compact tray control.",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Theme Scheduler",
+    "description": "Click to edit the schedule or pause rotation. Right-click to review themes.",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "tray"
+  }
+}

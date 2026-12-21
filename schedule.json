@@ -1,0 +1,7 @@
+{
+  "mode": "fixed",
+  "intervalMinutes": 30,
+  "dayStart": "08:00",
+  "nightStart": "18:00",
+  "excludeThemes": []
+}

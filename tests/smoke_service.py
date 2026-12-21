@@ -1,0 +1,103 @@
+"""Isolated Quickshell integration test; never invokes the real theme setter."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+SOURCE = Path(os.environ.get('SCHEDULER_TEST_SOURCE') or Path(__file__).resolve().parents[1]).resolve()
+TARGET = 'io.github.cybermails.theme-scheduler'
+
+
+def executable(path, script):
+    path.write_text(script)
+    path.chmod(0o755)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    base = Path(directory)
+    plugin = base / 'plugin'
+    plugin.mkdir()
+    for file in ('Service.qml', 'ScheduleModel.js', 'theme_discovery.py', 'scheduler_options.py', 'schedule.json'):
+        shutil.copyfile(SOURCE / file, plugin / file)
+    for name, mode in (('test-day', 'light'), ('test-night', 'dark'), ('unclear', '')):
+        theme = base / 'themes' / name
+        theme.mkdir(parents=True)
+        (theme / 'colors.toml').write_text(f'mode = "{mode}"' if mode else '')
+    bin_dir = base / 'bin'
+    bin_dir.mkdir()
+    executable(bin_dir / 'omarchy-theme-set', '#!/bin/sh\nprintf "%s\\n" "$1" >> "$HOME/calls"\n')
+    executable(bin_dir / 'notify-send', '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/notices"\nprintf "ignore\\n"\n')
+    runtime = base / 'run'
+    runtime.mkdir(mode=0o700)
+    settings = base / 'config' / 'omarchy' / TARGET / 'schedule.json'
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"intervalMinutes":45,"dayStart":"09:15","nightStart":"21:15"}')
+    harness = base / 'shell.qml'
+    harness.write_text('import Quickshell\nimport "plugin" as Candidate\nShellRoot {\n'
+                       f'Candidate.Service {{ manifest: ({{ __sourceDir: {json.dumps(str(plugin))} }}) }}\n}}\n')
+    env = {**os.environ, 'HOME': directory, 'XDG_STATE_HOME': str(base / 'state'),
+           'XDG_CONFIG_HOME': str(base / 'config'), 'XDG_RUNTIME_DIR': str(runtime),
+           'QT_QPA_PLATFORM': 'offscreen', 'PATH': f'{bin_dir}:/usr/bin', 'OMARCHY_PATH': directory,
+           'OMARCHY_PACKAGED_THEMES_PATH': str(base / 'themes'), 'TZ': 'UTC'}
+    env.pop('QS_CONFIG_PATH', None)
+    env.pop('QS_CONFIG_NAME', None)
+    env.pop('DBUS_SESSION_BUS_ADDRESS', None)
+    with (base / 'shell.log').open('w+') as log:
+        process = subprocess.Popen(['quickshell', '-p', str(harness)], env=env, stdout=log, stderr=log)
+        try:
+            def ipc(method, *args):
+                return subprocess.check_output(['quickshell', '-p', str(harness), 'ipc', 'call', TARGET, method, *args], env=env, text=True, stderr=subprocess.DEVNULL, timeout=3).strip()
+
+            def await_status(predicate):
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline and process.poll() is None:
+                    try:
+                        status = json.loads(ipc('status'))
+                        if predicate(status):
+                            return status
+                    except (subprocess.CalledProcessError, json.JSONDecodeError):
+                        pass
+                    time.sleep(.1)
+                log.seek(0)
+                raise AssertionError(log.read())
+
+            status = await_status(lambda s: s['discoveryReady'] and len(s['schedule']) == 2)
+            assert not status['enabled'] and not status['running'], status
+            assert status['intervalMinutes'] == 45 and status['schedule'][0]['time'] == '09:15', status
+            assert status['themeCounts'] == {'light':1,'dark':1,'pending':1}, status
+            assert not (base / 'calls').exists() and not (base / 'notices').exists()
+            assert ipc('reviewThemes') == 'checking for themes to review'
+            await_status(lambda s: s['themeCounts']['pending'] == 0)
+            assert 'Review new theme: unclear' in (base / 'notices').read_text()
+            assert ipc('setEnabled', 'true') == 'enabling'
+            enabled_file = base / 'state' / 'omarchy' / TARGET / 'enabled.json'
+            status = await_status(lambda s: s['running'] and (base / 'calls').is_file() and enabled_file.is_file())
+            assert (base / 'calls').read_text().strip() == status['currentTheme']
+            assert enabled_file.read_text().strip() == 'true'
+            settings.write_text('{"mode":"solar","intervalMinutes":20,"latitude":0,"longitude":0}')
+            assert ipc('reload') == 'reloaded'
+            status = await_status(lambda s: s['scheduleMode'] == 'solar')
+            assert status['intervalMinutes'] == 20 and len(status['schedule']) == 2, status
+            assert not status['scheduleWarning'] and 'latitude' not in status and 'longitude' not in status, status
+            state_folder = enabled_file.parent
+            saved_state = state_folder.with_name('held-state')
+            state_folder.rename(saved_state)
+            state_folder.write_text('blocked for the failure-path test')
+            assert ipc('setEnabled', 'false') == 'paused; saving'
+            await_status(lambda s: not s['running'] and not s['settingsSaved'])
+            deadline = time.monotonic() + 3
+            while 'rotation setting not saved' not in (base / 'notices').read_text() and time.monotonic() < deadline:
+                time.sleep(.05)
+            assert 'rotation setting not saved' in (base / 'notices').read_text()
+            state_folder.unlink()
+            saved_state.rename(state_folder)
+            assert ipc('setEnabled', 'false') == 'paused; saving'
+            await_status(lambda s: not s['running'] and s['settingsSaved'])
+            assert enabled_file.read_text().strip() == 'false'
+            print('Quickshell: startup, review, rotation, solar reload, and pause-save failure verified')
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
