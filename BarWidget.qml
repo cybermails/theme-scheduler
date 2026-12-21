@@ -111,9 +111,9 @@ BarWidget {
     fixedHeight: vertical ? root.barStyle.iconSlot : barSize
     active: root.opened || (root.statusLoaded && !root.schedulerEnabled)
     tooltipText: pane.t("title")
-    SchedulerMark {
+    SchedulerTrayMark {
       anchors.centerIn: parent
-      width: root.barStyle.iconCanvas
+      width: Math.min(button.width, button.height, Math.round(root.barStyle.iconCanvas * 1.5))
       height: width
       scale: button.pressScale
       ink: button.active && button.useActiveColor ? button.activeColor : button.foreground
