@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add one-click theme and wallpaper controls, independent of the automatic rotation toggle.
+- Add Scheduled, Light only, and Dark only rotation pools, and a distinct tray color when paused.
+
 - Bind explicit theme approvals to a bounded fingerprint of theme files and relevant backgrounds. If approved content changes, the scheduler skips it until it is reviewed again. Older approvals require one new review; ignored themes stay ignored.
 
 ## 0.2.1

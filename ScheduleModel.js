@@ -65,10 +65,15 @@ function activePeriod(schedule, now) {
   return current ? current.period : ''
 }
 
+function poolForPeriod(schedule, period) {
+  if (schedule.rotationPool === 'light' || schedule.rotationPool === 'dark') return schedule.rotationPool
+  return period === 'day' ? 'light' : 'dark'
+}
+
 function themeForSlot(schedule, now, discovered) {
   var current = slot(schedule, now)
   if (!current || !discovered) return ''
-  var themes = discovered[current.period === 'day' ? 'light' : 'dark']
+  var themes = discovered[poolForPeriod(schedule, current.period)]
   return themes && themes.length ? themes[current.index % themes.length] : ''
 }
 

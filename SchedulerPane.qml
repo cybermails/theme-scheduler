@@ -30,6 +30,10 @@ FocusScope {
   property var reviewItems: []
   property int reviewIndex: 0
   property bool solar: false
+  property string rotationPool: "scheduled"
+  property bool manualBusy: false
+  property string manualMessage: ""
+  signal quickRequested(string method)
   readonly property var current: reviewItems[reviewIndex] || null
   implicitHeight: body.implicitHeight
   signal saveRequested(var values)
@@ -43,6 +47,7 @@ FocusScope {
 
   function fill(values) {
     solar = values.mode === "solar"
+    rotationPool = values.rotationPool || "scheduled"
     day.text = values.dayStart
     night.text = values.nightStart
     interval.text = String(values.intervalMinutes)
@@ -68,7 +73,7 @@ FocusScope {
       root.scheduleMessage = t("invalidCoordinates")
       return
     }
-    var values = { mode: root.solar ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every) }
+    var values = { mode: root.solar ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every), rotationPool: root.rotationPool }
     if (coord.test(lat) && Math.abs(Number(lat)) <= 90) values.latitude = Number(lat)
     if (coord.test(lon) && Math.abs(Number(lon)) <= 180) values.longitude = Number(lon)
     root.saveRequested(values)
@@ -166,6 +171,21 @@ FocusScope {
           enabled: root.settingsLoaded && !root.settingsBusy
           Action { Layout.fillWidth: true; text: root.t("fixed"); bordered: true; selected: !root.solar; onClicked: root.solar = false }
           Action { Layout.fillWidth: true; text: root.t("solar"); bordered: true; selected: root.solar; onClicked: root.solar = true }
+        }
+        RowLayout {
+          Layout.fillWidth: true
+          enabled: root.statusLoaded && !root.manualBusy
+          Action { Layout.fillWidth: true; text: root.t("nextWallpaper"); bordered: true; onClicked: root.quickRequested("nextWallpaper") }
+          Action { Layout.fillWidth: true; text: root.t("nextTheme"); bordered: true; onClicked: root.quickRequested("nextTheme") }
+        }
+        Muted { Layout.fillWidth: true; visible: !!root.manualMessage; text: root.manualMessage ? root.t(root.manualMessage) : "" }
+        Muted { text: root.t("rotationPool") }
+        RowLayout {
+          Layout.fillWidth: true
+          enabled: root.settingsLoaded && !root.settingsBusy
+          Action { Layout.fillWidth: true; text: root.t("poolScheduled"); bordered: true; selected: root.rotationPool === "scheduled"; onClicked: root.rotationPool = "scheduled" }
+          Action { Layout.fillWidth: true; text: root.t("poolLight"); bordered: true; selected: root.rotationPool === "light"; onClicked: root.rotationPool = "light" }
+          Action { Layout.fillWidth: true; text: root.t("poolDark"); bordered: true; selected: root.rotationPool === "dark"; onClicked: root.rotationPool = "dark" }
         }
         GridLayout {
           Layout.fillWidth: true

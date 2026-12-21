@@ -2,7 +2,17 @@
 
 **Light themes by day. Dark themes by night.** Rotate through your installed Omarchy themes on a schedule you control.
 
-![Theme Scheduler’s daytime sun and nighttime moon over a shared mountain and river landscape](preview.png)
+![Theme Scheduler’s Schedule and Theme review popups side by side](preview.png)
+
+## See it in action
+
+| Schedule and quick actions | Theme review |
+| --- | --- |
+| ![Schedule popup with wallpaper and theme controls](docs/schedule.png) | ![Theme review popup with light, dark, and ignore choices](docs/review.png) |
+
+- **Next wallpaper** changes the background within your current theme. **Next theme** moves to the next eligible theme in your selected pool. Both work while paused without turning automatic rotation back on.
+- **Scheduled** uses light themes by day and dark themes by night. **Light only** and **Dark only** use one pool around the clock. The rotation interval and configured boundaries still control when automatic switches happen.
+- The tray sun or moon keeps its shape but changes color when automatic rotation is paused. Open the popup to see the current status and controls.
 
 ## Quick start
 
@@ -30,6 +40,7 @@ The defaults are light from **08:00**, dark from **18:00**, and a new theme ever
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `mode` | `"fixed"` | Use fixed times, or set `"solar"` for approximate local sunrise and sunset. |
+| `rotationPool` | `"scheduled"` | Use the day/night pools, or use `"light"` or `"dark"` at all times. |
 | `intervalMinutes` | `30` | A whole number from 5 to 720. Boundaries still take priority over the interval. |
 | `dayStart` / `nightStart` | `"08:00"` / `"18:00"` | Two different local times in 24-hour `HH:mm` format. Also used as the fallback in solar mode. |
 | `excludeThemes` | `[]` | List theme folder names from `omarchy theme list --folders` to skip without uninstalling them. |
@@ -40,12 +51,12 @@ The popup reloads the schedule on save. If you edit the file by hand, restart Om
 
 ## Compatibility and privacy
 
-Targets Omarchy 4.6+ with Quickshell. Requires Python 3.11+ (standard library only), Omarchy's theme commands, and `notify-send` with notification actions. Node.js is only needed to run the schedule tests. No network requests, analytics, sudo, or third-party Python packages. Preferences and review decisions stay in `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/io.github.cybermails.theme-scheduler/`, outside the Git checkout. The plugin reads installed palette metadata and invokes Omarchy's normal theme setter only after rotation is enabled. Before sharing status or notifications in a bug report, remove any private theme names and solar times. If saving a pause fails, rotation stops for the current session, but a restart can still read the previously saved setting.
+Targets Omarchy 4.6+ with Quickshell. Requires Python 3.11+ (standard library only), Omarchy's theme commands, and `notify-send` with notification actions. Node.js is only needed to run the schedule tests. The plugin makes no network requests, collects no analytics, and runs with ordinary user permissions. Review decisions stay in `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/io.github.cybermails.theme-scheduler/`, outside the Git checkout. The plugin uses Omarchy's normal theme setter for enabled automatic rotation and for explicit **Next theme** requests. Before sharing status or notifications in a bug report, remove any private theme names and solar times. If saving a pause fails, rotation stops for the current session, but a restart can still read the previously saved setting.
 
 ## Development
 
 ```sh
-node --test tests/schedule.test.js
+node --test tests/*.test.js
 python3 -B -m unittest discover -s tests
 python3 -B tests/smoke_service.py  # Isolated Quickshell; uses a stub theme setter
 omarchy plugin validate .

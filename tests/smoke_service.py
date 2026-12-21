@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
     bin_dir = base / 'bin'
     bin_dir.mkdir()
     executable(bin_dir / 'omarchy-theme-set', '#!/bin/sh\nprintf "%s\\n" "$1" >> "$HOME/calls"\n')
+    executable(bin_dir / 'omarchy-theme-bg-next', '#!/bin/sh\nprintf "wallpaper\\n" >> "$HOME/wallpaper-calls"\n')
     executable(bin_dir / 'notify-send', '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/notices"\nprintf "ignore\\n"\n')
     runtime = base / 'run'
     runtime.mkdir(mode=0o700)
@@ -73,6 +74,22 @@ with tempfile.TemporaryDirectory() as directory:
             assert ipc('reviewThemes') == 'checking for themes to review'
             await_status(lambda s: s['themeCounts']['pending'] == 0)
             assert 'Review new theme: unclear' in (base / 'notices').read_text()
+            settings.write_text('{"rotationPool":"light"}')
+            assert ipc('reload') == 'reloaded'
+            await_status(lambda s: s['rotationPool'] == 'light')
+            assert ipc('nextWallpaper') == 'working'
+            await_status(lambda s: s['manualResult'] == 'wallpaperDone' and not s['enabled'])
+            assert (base / 'wallpaper-calls').read_text().strip() == 'wallpaper'
+            assert not (base / 'calls').exists()
+            assert ipc('nextTheme') == 'working'
+            await_status(lambda s: s['manualResult'] == 'themeDone' and not s['enabled'])
+            assert (base / 'calls').read_text().strip() == 'test-day'
+            current = base / '.local/state/omarchy/current/theme.name'
+            current.parent.mkdir(parents=True)
+            current.write_text('test-day\n')
+            assert ipc('nextTheme') == 'working'
+            await_status(lambda s: s['manualResult'] == 'singleTheme' and not s['enabled'])
+            (base / 'calls').unlink()
             assert ipc('setEnabled', 'true') == 'enabling'
             enabled_file = base / 'state' / 'omarchy' / TARGET / 'enabled.json'
             status = await_status(lambda s: s['running'] and (base / 'calls').is_file() and enabled_file.is_file())

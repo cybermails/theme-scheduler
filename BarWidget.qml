@@ -117,7 +117,7 @@ BarWidget {
       width: Math.min(button.width, button.height, Math.round(root.barStyle.iconCanvas * 1.5))
       height: width
       scale: button.pressScale
-      ink: button.active && button.useActiveColor ? button.activeColor : button.foreground
+      ink: root.statusLoaded && !root.schedulerEnabled ? button.activeColor : button.foreground
       period: root.schedulerStatus.currentPeriod || ""
     }
     onPressed: function(mouseButton) {
@@ -150,6 +150,13 @@ BarWidget {
       nextSlot: root.schedulerStatus.nextChange === "none scheduled" ? "" : (root.schedulerStatus.nextChange || "")
       onReviewTabChanged: root.loadTab()
       onCloseRequested: root.close()
+      manualBusy: quickProcess.running || root.schedulerStatus.manualResult === "working"
+      manualMessage: quickProcess.running ? "working" : (root.schedulerStatus.manualResult || "")
+      onQuickRequested: function(method) {
+        if (quickProcess.running) return
+        quickProcess.command = root.ipc(method)
+        quickProcess.running = true
+      }
       onRotationRequested: root.toggleScheduler()
       onSaveRequested: function(values) {
         pane.scheduleMessage = ""
@@ -219,6 +226,16 @@ BarWidget {
     }
   }
 
+  Timer {
+    interval: 400
+    repeat: true
+    running: root.opened && root.schedulerStatus.manualResult === "working"
+    onTriggered: root.refreshStatus()
+  }
+  Process {
+    id: quickProcess
+    onExited: root.refreshStatus()
+  }
   Process {
     id: toggleProcess
     onExited: function() {

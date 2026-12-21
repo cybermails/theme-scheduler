@@ -82,6 +82,9 @@ def build_schedule(settings, day, zone=None):
     elif mode != 'fixed':
         mode = 'fixed'
         warning.append('Unknown schedule mode; using fixed times.')
-    return {'mode': mode, 'date': day.isoformat(), 'intervalMinutes': interval, 'boundaries': boundaries,
+    rotation_pool = settings.get('rotationPool')
+    if rotation_pool not in ('light', 'dark'):
+        rotation_pool = 'scheduled'
+    return {'rotationPool': rotation_pool, 'mode': mode, 'date': day.isoformat(), 'intervalMinutes': interval, 'boundaries': boundaries,
             'excludeThemes': sorted({x for x in excluded if isinstance(x, str) and SLUG.fullmatch(x)}),
             'warning': ' '.join(warning)}

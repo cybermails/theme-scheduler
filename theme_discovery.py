@@ -135,7 +135,7 @@ def popup_settings():
     fixed = build_schedule({**raw, 'mode': 'fixed'}, date.today())
     settings = {'mode': 'solar' if raw.get('mode') == 'solar' else 'fixed',
                 'dayStart': fixed['boundaries'][0]['time'], 'nightStart': fixed['boundaries'][1]['time'],
-                'intervalMinutes': fixed['intervalMinutes'], 'excludeThemes': fixed['excludeThemes']}
+                'intervalMinutes': fixed['intervalMinutes'], 'rotationPool': fixed['rotationPool'], 'excludeThemes': fixed['excludeThemes']}
     for key, limit in (('latitude', 90), ('longitude', 180)):
         if in_range(raw.get(key), -limit, limit):
             settings[key] = raw[key]
@@ -154,7 +154,10 @@ def popup_save():
         raise ValueError('Enter two different times in 24-hour HH:mm format.')
     if type(interval) is not int or not 5 <= interval <= 720:
         raise ValueError('Enter a whole interval between 5 and 720 minutes.')
-    settings = {'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
+    pool = data.get('rotationPool', schedule_settings()['rotationPool'])
+    if pool not in ('scheduled', 'light', 'dark'):
+        raise ValueError('Choose a rotation pool.')
+    settings = {'rotationPool': pool, 'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
                 'excludeThemes': schedule_settings()['excludeThemes']}
     for key, limit in (('latitude', 90), ('longitude', 180)):
         value = data.get(key)
@@ -360,6 +363,20 @@ def apply_theme(slug, mode):
     os.execv(setter, [setter, slug])
 
 
+def next_theme(pool):
+    themes = scan()[pool]
+    if not themes:
+        return 3
+    try:
+        current = read_regular(HOME / '.local/state/omarchy/current/theme.name').strip()
+    except (OSError, ValueError):
+        current = ''
+    target = themes[(themes.index(current) + 1) % len(themes)] if current in themes else themes[0]
+    if target == current:
+        return 4
+    return apply_theme(target, pool)
+
+
 if __name__ == '__main__':
     action, *args = sys.argv[1:]
     if action == 'scan':
@@ -368,6 +385,11 @@ if __name__ == '__main__':
         review(args[0])
     elif action == 'apply' and len(args) == 2 and args[1] in MODES:
         sys.exit(apply_theme(*args))
+    elif action == 'next-theme' and len(args) == 1 and args[0] in MODES:
+        sys.exit(next_theme(args[0]))
+    elif action == 'next-wallpaper' and not args:
+        command = str(OMARCHY / 'bin/omarchy-theme-bg-next')
+        os.execv(command, [command])
     elif action == 'get-enabled' and not args:
         try:
             print(json.dumps(json.loads(read_regular(ENABLED)) is True))
