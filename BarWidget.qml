@@ -84,7 +84,8 @@ BarWidget {
         pane.lightCount = data.lightCount
         pane.darkCount = data.darkCount
         pane.reviewLoaded = true
-        if (manualRescan) pane.reviewMessage = pane.t("scanComplete")
+        if (data.blockedCount > 0) pane.reviewMessage = pane.t("scanBlocked").arg(data.blockedCount)
+        else if (manualRescan) pane.reviewMessage = pane.t("scanComplete")
       } else pane.reviewMessage = pane.t("scanFailed")
     } else if (kind === "popup-decide") {
       if (exitCode === 0 && data.ok) {

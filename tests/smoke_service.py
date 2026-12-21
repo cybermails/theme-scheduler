@@ -20,7 +20,8 @@ with tempfile.TemporaryDirectory() as directory:
     base = Path(directory)
     plugin = base / 'plugin'
     plugin.mkdir()
-    for file in ('Service.qml', 'ScheduleModel.js', 'theme_discovery.py', 'scheduler_options.py', 'schedule.json'):
+    for file in ('Service.qml', 'ScheduleModel.js', 'theme_discovery.py', 'theme_fingerprint.py',
+                 'scheduler_options.py', 'schedule.json'):
         shutil.copyfile(SOURCE / file, plugin / file)
     for name, mode in (('test-day', 'light'), ('test-night', 'dark'), ('unclear', '')):
         theme = base / 'themes' / name

@@ -24,6 +24,7 @@
   "scan": "Rescan themes",
   "scanning": "Scanning installed themes…",
   "scanComplete": "Scan complete.",
+  "scanBlocked": "Could not verify %1 theme(s). They will not rotate automatically.",
   "ready": "You’re all caught up",
   "readyHelp": "No themes need your review right now.",
   "reviewHelp": "Only add themes you trust. The palette suggestion isn’t a security check.",

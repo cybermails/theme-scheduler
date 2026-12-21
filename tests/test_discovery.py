@@ -117,3 +117,68 @@ class DiscoveryTests(unittest.TestCase):
         [item] = json.loads(self.helper('popup-review'))['items']
         self.helper('popup-decide', 'external', item['stamp'], 'light')
         self.assertEqual(json.loads(self.helper('scan'))['light'], ['external'])
+
+    def test_nested_same_size_edit_requires_review_before_apply(self):
+        folder = self.theme('external', 'mode = "light"', custom=True)
+        (folder / 'overrides').mkdir()
+        applied = folder / 'overrides' / 'theme.conf'
+        applied.write_text('before')
+        stamp = json.loads(self.helper('popup-review'))['items'][0]['stamp']
+        self.helper('popup-decide', 'external', stamp, 'light')
+        setter = self.home / 'bin/omarchy-theme-set'
+        setter.parent.mkdir()
+        setter.write_text('#!/bin/sh\nprintf "%s\\n" "$1"\n')
+        setter.chmod(0o755)
+        self.assertEqual(self.helper('apply', 'external', 'light').strip(), 'external')
+        original = applied.stat()
+        applied.write_text('edited')
+        os.utime(applied, ns=(original.st_atime_ns, original.st_mtime_ns))
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.helper('apply', 'external', 'light')
+        self.assertEqual(failure.exception.returncode, 2)
+        [item] = json.loads(self.helper('popup-review'))['items']
+        self.assertNotEqual(item['stamp'], stamp)
+        self.helper('popup-decide', 'external', item['stamp'], 'light')
+        self.assertEqual(self.helper('apply', 'external', 'light').strip(), 'external')
+
+    def test_approval_binds_base_theme_and_external_background(self):
+        base = self.theme('overlay', 'mode = "dark"')
+        self.theme('overlay', 'mode = "dark"', custom=True)
+        bg = self.home / '.config/omarchy/backgrounds/overlay'
+        bg.mkdir(parents=True)
+        (bg / 'wall.png').write_bytes(b'original')
+        [item] = json.loads(self.helper('popup-review'))['items']
+        self.helper('popup-decide', 'overlay', item['stamp'], 'dark')
+        (base / 'colors.toml').write_text('mode = "light"')
+        self.assertIn('overlay', json.loads(self.helper('scan'))['pending'])
+        [item] = json.loads(self.helper('popup-review'))['items']
+        self.helper('popup-decide', 'overlay', item['stamp'], 'dark')
+        (bg / 'wall.png').write_bytes(b'replaced')
+        self.assertIn('overlay', json.loads(self.helper('scan'))['pending'])
+
+    def test_legacy_approval_requires_review_but_ignore_survives(self):
+        self.theme('external', 'mode = "light"', custom=True)
+        self.theme('ignored', 'mode = "dark"', custom=True)
+        choices = self.home / 'state/omarchy/io.github.cybermails.theme-scheduler/theme-choices.json'
+        choices.parent.mkdir(parents=True)
+        choices.write_text(json.dumps({'external': {'stamp': 'custom:1:2:3', 'mode': 'light'},
+                                       'ignored': 'ignore'}))
+        self.assertEqual(json.loads(self.helper('scan')), {'light': [], 'dark': [], 'pending': ['external']})
+
+    def test_unbounded_or_linked_inputs_cannot_be_approved(self):
+        folder = self.theme('external', 'mode = "light"', custom=True)
+        other = self.home / 'not-a-theme'
+        other.write_text('outside the theme folder')
+        with (folder / 'large.bin').open('wb') as stream:
+            stream.truncate(128 * 1024 * 1024 + 1)
+        for problem in ['oversized file', 'linked file', 'special file']:
+            with self.subTest(problem=problem):
+                review = json.loads(self.helper('popup-review'))
+                self.assertEqual(review['items'], [])
+                self.assertEqual(review['blockedCount'], 1)
+            if problem == 'oversized file':
+                (folder / 'large.bin').unlink()
+                (folder / 'asset').symlink_to(other)
+            elif problem == 'linked file':
+                (folder / 'asset').unlink()
+                os.mkfifo(folder / 'asset')
