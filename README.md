@@ -19,8 +19,9 @@ Open the tray drawer and look for the sun or moon. Rotation starts paused. Left-
 ## Schedule and quick actions
 
 - **Scheduled** rotates light themes from 08:00 and dark themes from 18:00 by default, switching every 30 minutes. Selecting **Light only** or **Dark only** saves that pool immediately and switches once if the current theme doesn't qualify. It doesn't unpause automatic rotation. Choose **Scheduled** to show the saved day and night settings again.
-- Choose **Fixed times** or **Sunrise / sunset**, then click **Save schedule**. Sunrise and sunset are estimated offline from the date and your time zone's reference location. No coordinates are needed. The times may differ elsewhere in the same zone. When an estimate isn't available, the plugin uses your fixed fallback times.
+- In **Scheduled**, use **Save timing** to save the interval and fixed or sunrise/sunset settings. In a single-pool mode, use **Save interval**. Sunrise and sunset are estimated offline from the date and your time zone's reference location. No coordinates are needed. If an estimate isn't available, the plugin uses your fixed fallback times.
 - **Next wallpaper** changes the background within the current theme. **Next theme** advances to the next eligible theme in the selected pool. Both work while paused without resuming automatic rotation.
+- **Current theme** shows what Omarchy is actually using on both popup tabs, even if you switched themes outside the scheduler.
 
 ![Tray icons shown running and paused in light and dark modes](docs/tray-states.png)
 

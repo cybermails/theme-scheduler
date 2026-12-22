@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Ui
@@ -18,6 +19,11 @@ BarWidget {
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
+
+  CurrentTheme {
+    id: appliedTheme
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme.name"
+  }
 
   function ipc(method, args) { return ["omarchy-shell", root.moduleName, method].concat(args || []) }
   function refreshStatus() {
@@ -142,6 +148,7 @@ BarWidget {
       anchors.fill: parent
       popupOpen: root.opened
       currentPeriod: root.schedulerStatus.iconPeriod || ""
+      currentThemeName: appliedTheme.displayName
       statusLoaded: root.statusLoaded
       schedulerEnabled: root.schedulerEnabled
       toggleBusy: toggleProcess.running || settleTimer.running

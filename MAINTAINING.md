@@ -19,5 +19,6 @@ Node.js is only needed for the JavaScript tests. The Quickshell smoke test uses 
 node --test tests/*.test.js
 python3 -B -m unittest discover -s tests
 python3 -B tests/smoke_service.py
+python3 -B tests/smoke_current_theme.py
 omarchy plugin validate .
 ```

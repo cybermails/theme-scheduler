@@ -12,6 +12,7 @@ FocusScope {
   readonly property color muted: Qt.rgba(ink.r, ink.g, ink.b, 0.72)
   readonly property color accent: Commons.Color.accent
   property string currentPeriod: ""
+  property string currentThemeName: ""
   property bool popupOpen: false
   property bool reviewTab: false
   property bool schedulerEnabled: false
@@ -131,6 +132,10 @@ FocusScope {
             Layout.fillWidth: true
             text: !root.statusLoaded ? root.t("checking") : root.schedulerEnabled ? root.t("running") : root.t("paused")
           }
+          Muted {
+            Layout.fillWidth: true
+            text: root.t("currentTheme").arg(root.currentThemeName || root.t("unknownTheme"))
+          }
         }
         Action {
           text: root.schedulerEnabled ? root.t("pause") : root.t("resume")
@@ -206,7 +211,7 @@ FocusScope {
           Muted { Layout.fillWidth: true; text: root.nextSlot ? root.t("next").arg(root.nextSlot) : "" }
           Action {
             selected: true
-            text: root.t(root.settingsBusy ? "saving" : "save")
+            text: root.t(root.settingsBusy ? "saving" : root.rotationPool === "scheduled" ? "saveTiming" : "saveInterval")
             enabled: root.settingsLoaded && !root.settingsBusy
             onClicked: root.save()
           }
