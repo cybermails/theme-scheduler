@@ -1,4 +1,7 @@
 """Validate local settings and calculate optional sunrise/sunset boundaries."""
+import os
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import datetime, time, timedelta, timezone
 import math
 import re
@@ -40,8 +43,48 @@ def solar_events(day, latitude, longitude, zone=None):
     return (dawn, dusk) if dawn and dusk and dawn < dusk else None
 
 
-def in_range(value, lo, hi):
-    return (type(value) in (float, int)) and lo <= value <= hi
+ZONE_ROOT = Path('/usr/share/zoneinfo')
+
+
+def local_zone():
+    configured = os.environ.get('TZ')
+    try:
+        if configured is not None:
+            key = configured.removeprefix(':')
+            if key.startswith('/'):
+                key = str(Path(key).resolve(strict=True).relative_to(ZONE_ROOT))
+        else:
+            key = str(Path('/etc/localtime').resolve(strict=True).relative_to(ZONE_ROOT))
+        return ZoneInfo(key)
+    except (OSError, ValueError, ZoneInfoNotFoundError):
+        return None
+
+
+def reference_coordinates(zone):
+    key = getattr(zone, 'key', None)
+    if not key:
+        return None
+    try:
+        canonical = str((ZONE_ROOT / key).resolve(strict=True).relative_to(ZONE_ROOT))
+    except (OSError, ValueError):
+        canonical = key
+    for table in ('zone1970.tab', 'zone.tab'):
+        try:
+            with (ZONE_ROOT / table).open(encoding='utf-8') as rows:
+                for line in rows:
+                    fields = line.rstrip().split('\t')
+                    if line.startswith('#') or len(fields) < 3 or fields[2] not in (key, canonical):
+                        continue
+                    match = re.fullmatch(r'([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?', fields[1])
+                    if not match:
+                        continue
+                    parts = match.groups()
+                    def degrees(sign, deg, minute, second):
+                        return (-1 if sign == '-' else 1) * (int(deg) + int(minute) / 60 + int(second or 0) / 3600)
+                    return degrees(*parts[:4]), degrees(*parts[4:])
+        except (OSError, UnicodeError):
+            continue
+    return None
 
 
 def build_schedule(settings, day, zone=None):
@@ -65,9 +108,11 @@ def build_schedule(settings, day, zone=None):
     boundaries = [{'time': dawn, 'period': 'day'}, {'time': dusk, 'period': 'night'}]
     mode = settings.get('mode', 'fixed')
     if mode == 'solar':
-        lat, lon = settings.get('latitude'), settings.get('longitude')
+        zone = zone if zone is not None else local_zone()
+        coords = reference_coordinates(zone)
         solar = []
-        if in_range(lat, -90, 90) and in_range(lon, -180, 180):
+        if coords:
+            lat, lon = coords
             for offset in (-1, 0, 1):
                 events = solar_events(day + timedelta(days=offset), lat, lon, zone)
                 if not events:
@@ -78,10 +123,13 @@ def build_schedule(settings, day, zone=None):
             boundaries = solar
         else:
             mode = 'fixed'
-            warning.append('Sunrise/sunset unavailable; using fixed times.')
+            warning.append('Sunrise/sunset unavailable for the system time zone and date; using fixed times.')
     elif mode != 'fixed':
         mode = 'fixed'
         warning.append('Unknown schedule mode; using fixed times.')
-    return {'mode': mode, 'date': day.isoformat(), 'intervalMinutes': interval, 'boundaries': boundaries,
+    rotation_pool = settings.get('rotationPool')
+    if rotation_pool not in ('light', 'dark'):
+        rotation_pool = 'scheduled'
+    return {'rotationPool': rotation_pool, 'mode': mode, 'date': day.isoformat(), 'intervalMinutes': interval, 'boundaries': boundaries,
             'excludeThemes': sorted({x for x in excluded if isinstance(x, str) and SLUG.fullmatch(x)}),
             'warning': ' '.join(warning)}

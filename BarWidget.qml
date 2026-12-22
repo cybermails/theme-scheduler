@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Ui
@@ -18,6 +19,11 @@ BarWidget {
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
+
+  CurrentTheme {
+    id: appliedTheme
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme.name"
+  }
 
   function ipc(method, args) { return ["omarchy-shell", root.moduleName, method].concat(args || []) }
   function refreshStatus() {
@@ -73,6 +79,7 @@ BarWidget {
       } else pane.scheduleMessage = pane.t("loadFailed")
     } else if (kind === "popup-save") {
       if (exitCode === 0 && data.ok) {
+        if (data.settings) pane.fill(data.settings)
         reloadProcess.completion = data.warning || pane.t("saved")
         reloadProcess.command = ipc("reload")
         reloadProcess.running = true
@@ -117,8 +124,8 @@ BarWidget {
       width: Math.min(button.width, button.height, Math.round(root.barStyle.iconCanvas * 1.5))
       height: width
       scale: button.pressScale
-      ink: button.active && button.useActiveColor ? button.activeColor : button.foreground
-      period: root.schedulerStatus.currentPeriod || ""
+      ink: root.statusLoaded && !root.schedulerEnabled ? button.activeColor : button.foreground
+      period: root.schedulerStatus.iconPeriod || ""
     }
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.LeftButton) root.showTab(false)
@@ -140,16 +147,31 @@ BarWidget {
       id: pane
       anchors.fill: parent
       popupOpen: root.opened
-      currentPeriod: root.schedulerStatus.currentPeriod || ""
+      currentPeriod: root.schedulerStatus.iconPeriod || ""
+      currentThemeName: appliedTheme.displayName
       statusLoaded: root.statusLoaded
       schedulerEnabled: root.schedulerEnabled
       toggleBusy: toggleProcess.running || settleTimer.running
-      settingsBusy: (root.busy && (operation.kind === "popup-settings" || operation.kind === "popup-save")) || reloadProcess.running
+      settingsBusy: (root.busy && (operation.kind === "popup-settings" || operation.kind === "popup-save")) || reloadProcess.running || manualBusy
       reviewBusy: root.busy
       scanning: root.busy && operation.kind === "popup-review"
       nextSlot: root.schedulerStatus.nextChange === "none scheduled" ? "" : (root.schedulerStatus.nextChange || "")
       onReviewTabChanged: root.loadTab()
       onCloseRequested: root.close()
+      manualBusy: quickProcess.running || root.schedulerStatus.manualResult === "working"
+      manualMessage: quickProcess.running ? "working" : (quickProcess.feedback || root.schedulerStatus.manualResult || "")
+      onPoolRequested: function(pool) {
+        if (quickProcess.running || root.busy || reloadProcess.running) return
+        quickProcess.feedback = ""
+        quickProcess.command = root.ipc("setPool", [pool])
+        quickProcess.running = true
+      }
+      onQuickRequested: function(method) {
+        if (quickProcess.running) return
+        quickProcess.feedback = ""
+        quickProcess.command = root.ipc(method)
+        quickProcess.running = true
+      }
       onRotationRequested: root.toggleScheduler()
       onSaveRequested: function(values) {
         pane.scheduleMessage = ""
@@ -206,6 +228,7 @@ BarWidget {
         try {
           const status = JSON.parse(text)
           root.schedulerStatus = status
+          if (pane.settingsLoaded && status.rotationPool) pane.rotationPool = status.rotationPool
           root.schedulerEnabled = status.enabled === true
           root.statusLoaded = true
           if (!status.settingsSaved && root.refreshAttempts > 0) {
@@ -219,6 +242,22 @@ BarWidget {
     }
   }
 
+  Timer {
+    interval: 400
+    repeat: true
+    running: root.opened && root.schedulerStatus.manualResult === "working"
+    onTriggered: root.refreshStatus()
+  }
+  Process {
+    id: quickProcess
+    property string feedback: ""
+    stdout: StdioCollector { id: quickResponse; waitForEnd: true }
+    onExited: function(code) {
+      feedback = code === 0 && quickResponse.text.trim() === "working" ? "" : "tryAgain"
+      root.refreshStatus()
+      settleTimer.restart()
+    }
+  }
   Process {
     id: toggleProcess
     onExited: function() {

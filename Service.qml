@@ -14,7 +14,8 @@ Item {
   // The theme last applied by this plugin this session (so we don't re-apply
   // the same theme on every tick).
   property string lastAppliedTheme: ""
-  // "period:slotIndex" of the last applied slot, to avoid switching mid-slot.
+  property string manualResult: ""
+  // "period:boundary:slotIndex" of the last handled automatic slot.
   property string lastSlotKey: ""
   property bool timerEnabled: false
   property bool enabledStateLoaded: false
@@ -122,14 +123,32 @@ Item {
     if (slotKey === root.lastSlotKey) return
 
     root.lastSlotKey = slotKey
+    applyProcess.manualAction = ""
     applyProcess.requestedTheme = theme
-    applyProcess.command = root.discoveryCommand("apply").concat([theme, slot.period === "day" ? "light" : "dark"])
+    applyProcess.command = root.discoveryCommand("apply").concat([theme, ScheduleModel.poolForPeriod(schedule, slot.period)])
     applyProcess.running = true
   }
 
-  // On a fresh start (shell was not running at the last boundary), apply the
-  // theme that should be active right now instead of waiting for the next
-  // slot change. Runs once when schedule loads and lastAppliedTheme is empty.
+  function manual(action, pool) {
+    if (applyProcess.running || !root.enabledStateLoaded || (action === "set-pool" && catProcess.running)) return "busy"
+    let args = []
+    applyProcess.manualSlotKey = ""
+    if (action === "next-theme" || action === "set-pool") {
+      const plan = root.schedulePlan
+      const current = ScheduleModel.slot(plan, ScheduleModel.nowMinute())
+      if (!current) return "busy"
+      args = [action === "set-pool" ? pool : ScheduleModel.poolForPeriod(plan, current.period)]
+      if (root.timerEnabled) applyProcess.manualSlotKey = current.period + ":" + current.boundary + ":" + current.index
+    }
+    root.manualResult = "working"
+    applyProcess.requestedTheme = ""
+    applyProcess.manualAction = action
+    applyProcess.command = root.discoveryCommand(action).concat(args)
+    applyProcess.running = true
+    return "working"
+  }
+
+  // Catch up on startup instead of waiting for the next scheduled slot.
   function applyMissed() {
     if (root.lastAppliedTheme === "") root.applyDue()
   }
@@ -201,8 +220,20 @@ Item {
 
   Process {
     id: applyProcess
+    property string manualAction: ""
+    property string manualSlotKey: ""
     property string requestedTheme: ""
     onExited: function(exitCode) {
+      if (manualAction) {
+        if ((exitCode === 0 || (manualAction === "set-pool" && exitCode === 4)) && manualSlotKey && root.timerEnabled) root.lastSlotKey = manualSlotKey
+        root.manualResult = exitCode === 0 ? (manualAction === "next-wallpaper" ? "wallpaperDone" : manualAction === "set-pool" ? "poolSaved" : "themeDone")
+                          : manualAction !== "next-wallpaper" && exitCode === 3 ? "emptyPool"
+                          : manualAction === "set-pool" && exitCode === 4 ? "poolAlreadyMatches"
+                          : manualAction === "next-theme" && exitCode === 4 ? "singleTheme" : "manualFailed"
+        if (manualAction === "set-pool") root.loadSchedule()
+        manualAction = ""
+        return
+      }
       if (exitCode === 0) root.lastAppliedTheme = requestedTheme
       else console.warn("ThemeScheduler: theme application skipped or failed")
     }
@@ -254,6 +285,13 @@ Item {
   IpcHandler {
     target: "io.github.cybermails.theme-scheduler"
 
+    function nextWallpaper(): string { return root.manual("next-wallpaper") }
+    function nextTheme(): string { return root.manual("next-theme") }
+    function setPool(pool: string): string {
+      if (pool !== "scheduled" && pool !== "light" && pool !== "dark") return "invalid"
+      return root.manual("set-pool", pool)
+    }
+
     function status(): string {
       var now = ScheduleModel.nowMinute()
       var schedule = root.schedulePlan
@@ -267,12 +305,15 @@ Item {
         running: tickTimer.running,
         schedule: schedule ? schedule.boundaries.filter(function(e) { return !e.dayOffset }) : [],
         intervalMinutes: schedule ? schedule.intervalMinutes : null,
+        manualResult: catProcess.running && root.manualResult !== "" ? "working" : root.manualResult,
+        rotationPool: schedule ? schedule.rotationPool || "scheduled" : "scheduled",
         scheduleMode: schedule ? schedule.mode : "",
         scheduleWarning: schedule ? schedule.warning : "",
         lastAppliedTheme: root.lastAppliedTheme,
         lastSlotKey: root.lastSlotKey,
         currentTheme: currentTheme,
         currentPeriod: currentPeriod,
+        iconPeriod: schedule ? ScheduleModel.iconPeriod(schedule, now) : "",
         discoveryReady: root.discoveryReady,
         themeCounts: {light: root.discovered.light.length, dark: root.discovered.dark.length,
                       pending: root.discovered.pending.length},

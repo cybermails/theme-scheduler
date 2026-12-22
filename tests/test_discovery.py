@@ -94,15 +94,18 @@ class DiscoveryTests(unittest.TestCase):
         path = self.home / 'config/omarchy/io.github.cybermails.theme-scheduler/schedule.json'
         path.parent.mkdir(parents=True)
         path.write_text('{"excludeThemes":["hidden"]}')
-        settings = {'mode':'solar', 'dayStart':'07:15', 'nightStart':'19:30', 'intervalMinutes':45,
-                    'latitude':51.5, 'longitude':-0.1}
+        settings = {'mode':'solar', 'dayStart':'07:15', 'nightStart':'19:30', 'intervalMinutes':45}
         args = ['/usr/bin/python3', '-B', str(HELPER), 'popup-save']
         subprocess.run(args, env=self.env, input=json.dumps(settings) + '\n', text=True, check=True, capture_output=True)
         saved = json.loads(self.helper('popup-settings'))['settings']
-        self.assertEqual(saved, {**settings, 'excludeThemes':['hidden']})
+        self.assertEqual(saved, {**settings, 'excludeThemes':['hidden'], 'rotationPool':'scheduled'})
         rejected = subprocess.run(args, env=self.env, input=json.dumps({**settings,'intervalMinutes':0}) + '\n', text=True, capture_output=True)
         self.assertNotEqual(rejected.returncode, 0)
         self.assertEqual(json.loads(path.read_text()), saved)
+        subprocess.run(args, env=self.env, input=json.dumps({**settings, 'rotationPool':'dark'}) + '\n',
+                       text=True, check=True, capture_output=True)
+        self.assertEqual(json.loads(self.helper('get-schedule'))['rotationPool'], 'dark')
+        self.assertEqual(json.loads(self.helper('popup-settings'))['settings']['rotationPool'], 'dark')
 
     def test_popup_review_does_not_approve_replaced_theme(self):
         old = self.theme('external', 'mode = "dark"', custom=True)

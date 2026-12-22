@@ -1,56 +1,65 @@
 # Theme Scheduler for Omarchy
 
-**Light themes by day. Dark themes by night.** Rotate through your installed Omarchy themes on a schedule you control.
+Rotate light themes by day and dark themes by night, or stick to one palette all day. Change the theme or wallpaper from the tray without waiting for the next switch.
 
-![Theme Scheduler’s daytime sun and nighttime moon over a shared mountain and river landscape](preview.png)
+| Fixed schedule and quick actions | Sunrise / sunset |
+| --- | --- |
+| [![Light popup showing the schedule and quick actions](docs/schedule.png)](docs/schedule.png) | [![Dark popup showing the sunrise and sunset schedule](docs/solar.png)](docs/solar.png) |
 
-## Quick start
+## Install
 
-Canonical repository: [cybermails/theme-scheduler](https://github.com/cybermails/theme-scheduler). Licensed under [MIT](LICENSE).
+Requires Omarchy 4.6+ with Quickshell, Python 3.11+, and `notify-send` with notification actions. No extra Python packages are needed.
 
 ```sh
 omarchy plugin add https://github.com/cybermails/theme-scheduler.git --enable
 ```
 
-Choose **tray** if Omarchy asks where to place the widget. Open the tray drawer and look for a mountain and river with a **sun** during the light cycle or a **crescent and stars** during the dark cycle. The tray icon is static; opening the popup animates the sun or moon rising behind the ridge if Omarchy animations are enabled.
+Open the tray drawer and look for the sun or moon. Rotation starts paused. Left-click the icon to open **Schedule**, then click **Resume** to start rotation. If the icon is missing, run `omarchy bar put io.github.cybermails.theme-scheduler --section tray`.
 
-- **Left-click** for **Schedule**. Edit the schedule or select **Resume** to start rotation. A fresh install starts paused.
-- **Right-click** for **Theme review**. Select **Rescan themes**, then choose **Use as light**, **Use as dark**, or **Ignore** for themes that need a decision.
+## Schedule and quick actions
 
-The startup scan stays quiet. If no themes qualify for a period, the current theme stays in place. If the icon isn't in the tray, run `omarchy bar put io.github.cybermails.theme-scheduler --section tray`. To uninstall, run `omarchy plugin remove io.github.cybermails.theme-scheduler`.
+- **Scheduled** rotates light themes from 08:00 and dark themes from 18:00 by default, switching every 30 minutes. Selecting **Light only** or **Dark only** saves that pool immediately and switches once if the current theme doesn't qualify. It doesn't unpause automatic rotation. Choose **Scheduled** to show the saved day and night settings again.
+- In **Scheduled**, use **Save timing** to save the interval and fixed or sunrise/sunset settings. In a single-pool mode, use **Save interval**. Sunrise and sunset are estimated offline from the date and your time zone's reference location. No coordinates are needed. If an estimate isn't available, the plugin uses your fixed fallback times.
+- **Next wallpaper** changes the background within the current theme. **Next theme** advances to the next eligible theme in the selected pool. Both work while paused without resuming automatic rotation.
+- **Current theme** shows what Omarchy is actually using on both popup tabs, even if you switched themes outside the scheduler.
 
-Packaged themes with a clear palette can enter the rotation automatically. For third-party themes and custom overlays, approve only themes from sources you trust. The scheduler fingerprints theme files, including nested files, the base theme, and relevant backgrounds, and checks the fingerprint again just before asking Omarchy to switch themes. Changes and older approvals require a fresh review. Ignore decisions are preserved.
+![Tray icons shown running and paused in light and dark modes](docs/tray-states.png)
 
-To keep scans bounded, a review covers at most 4,096 entries, 16 nested directory levels, 128 MiB per file, and 256 MiB total per theme. A fingerprint also has a time limit. Themes that cannot be verified, including linked or unreadable content, stay out of automatic rotation. Approval detects changes; it is not a security scan. Avoid editing a theme while Omarchy is applying it.
+The sun marks the light pool; the moon marks the dark pool. Pausing changes the tray icon color. The exact color comes from your Omarchy theme.
 
-## Change the schedule
+## Review themes
 
-The defaults are light from **08:00**, dark from **18:00**, and a new theme every **30 minutes**. Each boundary starts the corresponding list over. Choose **Fixed times** or **Sunrise / sunset** in the popup, enter the times and interval, then choose **Save schedule**. The saved settings go to `${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/io.github.cybermails.theme-scheduler/schedule.json`, outside the plugin so upgrades won't overwrite them. You can also copy the bundled `schedule.json` there and edit it by hand.
+Right-click the tray icon and select **Rescan themes**. Choose **Use as light**, **Use as dark**, or **Ignore**.
 
-| Setting | Default | What it does |
+[![Theme review popup showing a demo theme and approval choices](docs/review.png)](docs/review.png)
+
+Packaged themes with clear palettes can join rotation automatically. Approve custom themes only if you trust their source. Changed or unverifiable files stay out of rotation until they can be verified and approved again. Approval detects changes; it is not a security scan.
+
+<details>
+<summary>Manual settings and troubleshooting</summary>
+
+Settings live outside the plugin checkout in `${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/io.github.cybermails.theme-scheduler/schedule.json`. You can copy the bundled `schedule.json` there and edit it by hand.
+
+| Setting | Default | Values |
 | --- | --- | --- |
-| `mode` | `"fixed"` | Use fixed times, or set `"solar"` for approximate local sunrise and sunset. |
-| `intervalMinutes` | `30` | A whole number from 5 to 720. Boundaries still take priority over the interval. |
-| `dayStart` / `nightStart` | `"08:00"` / `"18:00"` | Two different local times in 24-hour `HH:mm` format. Also used as the fallback in solar mode. |
-| `excludeThemes` | `[]` | List theme folder names from `omarchy theme list --folders` to skip without uninstalling them. |
+| `mode` | `"fixed"` | `"fixed"` or `"solar"` |
+| `rotationPool` | `"scheduled"` | `"scheduled"`, `"light"`, or `"dark"` |
+| `intervalMinutes` | `30` | Whole minutes, 5 to 720. Boundaries take priority. |
+| `dayStart` / `nightStart` | `"08:00"` / `"18:00"` | Distinct 24-hour times. Also used as solar fallbacks. |
+| `excludeThemes` | `[]` | Folder names shown by `omarchy theme list --folders`. |
 
-**Solar mode:** Enter latitude and longitude in the popup or set them as numbers in your private schedule file. Approximate coordinates for a nearby city are enough. Use decimal degrees, with negative numbers for south or west. The plugin calculates sunrise and sunset offline and displays times in the computer's local time zone, including daylight saving. If the coordinates are missing or a location doesn't have both events, it uses the fixed times. The coordinates stay in the local settings file and aren't printed by the status command. Use fixed mode if you'd rather not supply a location.
+After a manual edit, run `omarchy-shell io.github.cybermails.theme-scheduler reload`. Use `status` in place of `reload` to see the effective schedule. If the pool is empty, the current theme stays in place.
 
-The popup reloads the schedule on save. If you edit the file by hand, restart Omarchy Shell or run `omarchy-shell io.github.cybermails.theme-scheduler reload`. The `status` command shows the effective schedule, interval, and any fallback warning.
+Review decisions are stored under `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/io.github.cybermails.theme-scheduler/`. Older approvals may need one new review; Ignore decisions are preserved. Linked, unreadable, or oversized theme files can block approval. The review scan is limited to 4,096 entries, 16 nested levels, 128 MiB per file, and 256 MiB per theme, and it has a time limit.
 
-## Compatibility and privacy
+If saving Pause fails, rotation stops for this session, but the previous setting can return after a restart. Remove personal theme names and schedule details before sharing diagnostic output.
 
-Targets Omarchy 4.6+ with Quickshell. Requires Python 3.11+ (standard library only), Omarchy's theme commands, and `notify-send` with notification actions. Node.js is only needed to run the schedule tests. No network requests, analytics, sudo, or third-party Python packages. Preferences and review decisions stay in `${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/io.github.cybermails.theme-scheduler/`, outside the Git checkout. The plugin reads installed palette metadata and invokes Omarchy's normal theme setter only after rotation is enabled. Before sharing status or notifications in a bug report, remove any private theme names and solar times. If saving a pause fails, rotation stops for the current session, but a restart can still read the previously saved setting.
+</details>
 
-## Development
+## Uninstall
 
 ```sh
-node --test tests/schedule.test.js
-python3 -B -m unittest discover -s tests
-python3 -B tests/smoke_service.py  # Isolated Quickshell; uses a stub theme setter
-omarchy plugin validate .
+omarchy plugin remove io.github.cybermails.theme-scheduler
 ```
 
-Keep this checkout as the release source. Use a separately installed copy for desktop testing; never commit a running installation, personal schedule overrides, state, or logs.
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes and [MAINTAINING.md](MAINTAINING.md) for the contribution and release workflow.
+[Changelog](CHANGELOG.md) · [Development and releases](MAINTAINING.md) · [MIT license](LICENSE)

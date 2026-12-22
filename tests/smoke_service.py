@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
     bin_dir = base / 'bin'
     bin_dir.mkdir()
     executable(bin_dir / 'omarchy-theme-set', '#!/bin/sh\nprintf "%s\\n" "$1" >> "$HOME/calls"\n')
+    executable(bin_dir / 'omarchy-theme-bg-next', '#!/bin/sh\nprintf "wallpaper\\n" >> "$HOME/wallpaper-calls"\n')
     executable(bin_dir / 'notify-send', '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/notices"\nprintf "ignore\\n"\n')
     runtime = base / 'run'
     runtime.mkdir(mode=0o700)
@@ -42,7 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
     env = {**os.environ, 'HOME': directory, 'XDG_STATE_HOME': str(base / 'state'),
            'XDG_CONFIG_HOME': str(base / 'config'), 'XDG_RUNTIME_DIR': str(runtime),
            'QT_QPA_PLATFORM': 'offscreen', 'PATH': f'{bin_dir}:/usr/bin', 'OMARCHY_PATH': directory,
-           'OMARCHY_PACKAGED_THEMES_PATH': str(base / 'themes'), 'TZ': 'UTC'}
+           'OMARCHY_PACKAGED_THEMES_PATH': str(base / 'themes'), 'TZ': 'America/New_York'}
     env.pop('QS_CONFIG_PATH', None)
     env.pop('QS_CONFIG_NAME', None)
     env.pop('DBUS_SESSION_BUS_ADDRESS', None)
@@ -73,14 +74,49 @@ with tempfile.TemporaryDirectory() as directory:
             assert ipc('reviewThemes') == 'checking for themes to review'
             await_status(lambda s: s['themeCounts']['pending'] == 0)
             assert 'Review new theme: unclear' in (base / 'notices').read_text()
+            settings.write_text('{"rotationPool":"light"}')
+            assert ipc('reload') == 'reloaded'
+            assert await_status(lambda s: s['rotationPool'] == 'light')['iconPeriod'] == 'day'
+            assert ipc('nextWallpaper') == 'working'
+            await_status(lambda s: s['manualResult'] == 'wallpaperDone' and not s['enabled'])
+            assert (base / 'wallpaper-calls').read_text().strip() == 'wallpaper'
+            assert not (base / 'calls').exists()
+            assert ipc('nextTheme') == 'working'
+            await_status(lambda s: s['manualResult'] == 'themeDone' and not s['enabled'])
+            assert (base / 'calls').read_text().strip() == 'test-day'
+            current = base / '.local/state/omarchy/current/theme.name'
+            current.parent.mkdir(parents=True)
+            current.write_text('test-day\n')
+            assert ipc('nextTheme') == 'working'
+            await_status(lambda s: s['manualResult'] == 'singleTheme' and not s['enabled'])
+            assert ipc('setPool', 'dark') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'dark' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['iconPeriod'] == 'night'
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night']
+            current.write_text('test-night\n')
+            assert ipc('setPool', 'light') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'light' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['iconPeriod'] == 'day'
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night', 'test-day']
+            current.write_text('test-day\n')
+            assert ipc('setPool', 'light') == 'working'
+            await_status(lambda s: s['manualResult'] == 'poolAlreadyMatches')
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night', 'test-day']
+            assert ipc('setPool', 'scheduled') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'scheduled' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['intervalMinutes'] == 30
+            saved = json.loads(settings.read_text())
+            assert saved == {'rotationPool': 'scheduled'}, saved
+            (base / 'calls').unlink()
             assert ipc('setEnabled', 'true') == 'enabling'
             enabled_file = base / 'state' / 'omarchy' / TARGET / 'enabled.json'
             status = await_status(lambda s: s['running'] and (base / 'calls').is_file() and enabled_file.is_file())
             assert (base / 'calls').read_text().strip() == status['currentTheme']
             assert enabled_file.read_text().strip() == 'true'
-            settings.write_text('{"mode":"solar","intervalMinutes":20,"latitude":0,"longitude":0}')
+            settings.write_text('{"mode":"solar","intervalMinutes":20,"rotationPool":"dark"}')
             assert ipc('reload') == 'reloaded'
             status = await_status(lambda s: s['scheduleMode'] == 'solar')
+            assert status['iconPeriod'] == 'night'
             assert status['intervalMinutes'] == 20 and len(status['schedule']) == 2, status
             assert not status['scheduleWarning'] and 'latitude' not in status and 'longitude' not in status, status
             state_folder = enabled_file.parent

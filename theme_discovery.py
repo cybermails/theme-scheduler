@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from scheduler_options import build_schedule, in_range, SLUG, TIME
+from scheduler_options import build_schedule, SLUG, TIME
 from theme_fingerprint import fingerprint, PREFIX
 
 HOME = Path.home()
@@ -135,10 +135,7 @@ def popup_settings():
     fixed = build_schedule({**raw, 'mode': 'fixed'}, date.today())
     settings = {'mode': 'solar' if raw.get('mode') == 'solar' else 'fixed',
                 'dayStart': fixed['boundaries'][0]['time'], 'nightStart': fixed['boundaries'][1]['time'],
-                'intervalMinutes': fixed['intervalMinutes'], 'excludeThemes': fixed['excludeThemes']}
-    for key, limit in (('latitude', 90), ('longitude', 180)):
-        if in_range(raw.get(key), -limit, limit):
-            settings[key] = raw[key]
+                'intervalMinutes': fixed['intervalMinutes'], 'rotationPool': fixed['rotationPool'], 'excludeThemes': fixed['excludeThemes']}
     return {'settings': settings, 'warning': schedule_settings()['warning']}
 
 
@@ -154,21 +151,17 @@ def popup_save():
         raise ValueError('Enter two different times in 24-hour HH:mm format.')
     if type(interval) is not int or not 5 <= interval <= 720:
         raise ValueError('Enter a whole interval between 5 and 720 minutes.')
-    settings = {'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
+    pool = data.get('rotationPool', schedule_settings()['rotationPool'])
+    if pool not in ('scheduled', 'light', 'dark'):
+        raise ValueError('Choose a rotation pool.')
+    settings = {'rotationPool': pool, 'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
                 'excludeThemes': schedule_settings()['excludeThemes']}
-    for key, limit in (('latitude', 90), ('longitude', 180)):
-        value = data.get(key)
-        if value is None and data['mode'] == 'fixed':
-            continue
-        if not in_range(value, -limit, limit):
-            raise ValueError('Enter valid latitude and longitude for sunrise/sunset.')
-        settings[key] = value
     CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = CONFIG.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ValueError('The local settings directory is not safe to write.')
     atomic_json(SCHEDULE, settings)
-    return {'ok': True, 'warning': build_schedule(settings, date.today())['warning']}
+    return {'ok': True, 'settings': settings, 'warning': build_schedule(settings, date.today())['warning']}
 
 
 def luminance(value):
@@ -360,6 +353,22 @@ def apply_theme(slug, mode):
     os.execv(setter, [setter, slug])
 
 
+def next_theme(pool, keep_current=False):
+    themes = scan()[pool]
+    if not themes:
+        return 3
+    try:
+        current = read_regular(HOME / '.local/state/omarchy/current/theme.name').strip()
+    except (OSError, ValueError):
+        current = ''
+    if keep_current and current in themes:
+        return 4
+    target = themes[(themes.index(current) + 1) % len(themes)] if current in themes else themes[0]
+    if target == current:
+        return 4
+    return apply_theme(target, pool)
+
+
 if __name__ == '__main__':
     action, *args = sys.argv[1:]
     if action == 'scan':
@@ -368,6 +377,24 @@ if __name__ == '__main__':
         review(args[0])
     elif action == 'apply' and len(args) == 2 and args[1] in MODES:
         sys.exit(apply_theme(*args))
+    elif action == 'next-theme' and len(args) == 1 and args[0] in MODES:
+        sys.exit(next_theme(args[0]))
+    elif action == 'set-pool' and args in (['scheduled'], ['light'], ['dark']):
+        pool = args[0]
+        settings = read_schedule_input()
+        if not isinstance(settings, dict):
+            sys.exit(2)
+        settings['rotationPool'] = pool
+        CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = CONFIG.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            sys.exit(2)
+        atomic_json(SCHEDULE, settings)
+        if pool != 'scheduled':
+            sys.exit(next_theme(pool, keep_current=True))
+    elif action == 'next-wallpaper' and not args:
+        command = str(OMARCHY / 'bin/omarchy-theme-bg-next')
+        os.execv(command, [command])
     elif action == 'get-enabled' and not args:
         try:
             print(json.dumps(json.loads(read_regular(ENABLED)) is True))
