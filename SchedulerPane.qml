@@ -31,9 +31,13 @@ FocusScope {
   property int reviewIndex: 0
   property bool solar: false
   property string rotationPool: "scheduled"
+  property string savedDay: "08:00"
+  property string savedNight: "18:00"
+  property bool savedSolar: false
   property bool manualBusy: false
   property string manualMessage: ""
   signal quickRequested(string method)
+  signal poolRequested(string pool)
   readonly property var current: reviewItems[reviewIndex] || null
   implicitHeight: body.implicitHeight
   signal saveRequested(var values)
@@ -50,6 +54,9 @@ FocusScope {
     rotationPool = values.rotationPool || "scheduled"
     day.text = values.dayStart
     night.text = values.nightStart
+    savedDay = values.dayStart
+    savedNight = values.nightStart
+    savedSolar = solar
     interval.text = String(values.intervalMinutes)
   }
 
@@ -57,6 +64,7 @@ FocusScope {
     if (root.settingsBusy || !root.settingsLoaded) return
     var time = /^(?:[01]\d|2[0-3]):[0-5]\d$/
     var dawn = day.text.trim(), dusk = night.text.trim(), every = interval.text.trim()
+    if (root.rotationPool !== "scheduled") { dawn = root.savedDay; dusk = root.savedNight }
     if (!time.test(dawn) || !time.test(dusk) || dawn === dusk) {
       root.scheduleMessage = t("invalidTime")
       return
@@ -65,7 +73,7 @@ FocusScope {
       root.scheduleMessage = t("invalidInterval")
       return
     }
-    var values = { mode: root.solar ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every), rotationPool: root.rotationPool }
+    var values = { mode: (root.rotationPool === "scheduled" ? root.solar : root.savedSolar) ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every), rotationPool: root.rotationPool }
     root.saveRequested(values)
   }
 
@@ -158,6 +166,7 @@ FocusScope {
         spacing: root.style.space(10)
         RowLayout {
           Layout.fillWidth: true
+          visible: root.rotationPool === "scheduled"
           enabled: root.settingsLoaded && !root.settingsBusy
           Action { Layout.fillWidth: true; text: root.t("fixed"); bordered: true; selected: !root.solar; onClicked: root.solar = false }
           Action { Layout.fillWidth: true; text: root.t("solar"); bordered: true; selected: root.solar; onClicked: root.solar = true }
@@ -172,10 +181,10 @@ FocusScope {
         Muted { text: root.t("rotationPool") }
         RowLayout {
           Layout.fillWidth: true
-          enabled: root.settingsLoaded && !root.settingsBusy
-          Action { Layout.fillWidth: true; text: root.t("poolScheduled"); bordered: true; selected: root.rotationPool === "scheduled"; onClicked: root.rotationPool = "scheduled" }
-          Action { Layout.fillWidth: true; text: root.t("poolLight"); bordered: true; selected: root.rotationPool === "light"; onClicked: root.rotationPool = "light" }
-          Action { Layout.fillWidth: true; text: root.t("poolDark"); bordered: true; selected: root.rotationPool === "dark"; onClicked: root.rotationPool = "dark" }
+          enabled: root.settingsLoaded && !root.settingsBusy && !root.manualBusy
+          Action { Layout.fillWidth: true; text: root.t("poolScheduled"); bordered: true; selected: root.rotationPool === "scheduled"; onClicked: root.poolRequested("scheduled") }
+          Action { Layout.fillWidth: true; text: root.t("poolLight"); bordered: true; selected: root.rotationPool === "light"; onClicked: root.poolRequested("light") }
+          Action { Layout.fillWidth: true; text: root.t("poolDark"); bordered: true; selected: root.rotationPool === "dark"; onClicked: root.poolRequested("dark") }
         }
         GridLayout {
           Layout.fillWidth: true
@@ -183,14 +192,14 @@ FocusScope {
           columnSpacing: root.style.space(12)
           rowSpacing: root.style.space(5)
           enabled: root.settingsLoaded && !root.settingsBusy
-          Muted { text: root.t(root.solar ? "fallbackDay" : "dayStart"); Layout.fillWidth: true }
-          Muted { text: root.t(root.solar ? "fallbackNight" : "nightStart"); Layout.fillWidth: true }
-          Field { id: day; Layout.fillWidth: true; Accessible.name: root.t("dayStart"); placeholderText: "08:00"; maximumLength: 5 }
-          Field { id: night; Layout.fillWidth: true; Accessible.name: root.t("nightStart"); placeholderText: "18:00"; maximumLength: 5 }
+          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "fallbackDay" : "dayStart"); Layout.fillWidth: true }
+          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "fallbackNight" : "nightStart"); Layout.fillWidth: true }
+          Field { id: day; visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; Accessible.name: root.t("dayStart"); placeholderText: "08:00"; maximumLength: 5 }
+          Field { id: night; visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; Accessible.name: root.t("nightStart"); placeholderText: "18:00"; maximumLength: 5 }
           Muted { text: root.t("interval"); Layout.columnSpan: 2; Layout.fillWidth: true }
           Field { id: interval; Layout.columnSpan: 2; Layout.fillWidth: true; Accessible.name: root.t("interval"); placeholderText: "30"; maximumLength: 3; inputMethodHints: Qt.ImhDigitsOnly }
         }
-        Muted { Layout.fillWidth: true; text: root.t(root.solar ? "localOnly" : "clockHelp") }
+        Muted { visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; text: root.t(root.solar ? "localOnly" : "clockHelp") }
         Muted { Layout.fillWidth: true; visible: root.scheduleMessage !== ""; text: root.scheduleMessage }
         RowLayout {
           Layout.fillWidth: true

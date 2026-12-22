@@ -161,7 +161,7 @@ def popup_save():
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ValueError('The local settings directory is not safe to write.')
     atomic_json(SCHEDULE, settings)
-    return {'ok': True, 'warning': build_schedule(settings, date.today())['warning']}
+    return {'ok': True, 'settings': settings, 'warning': build_schedule(settings, date.today())['warning']}
 
 
 def luminance(value):
@@ -353,7 +353,7 @@ def apply_theme(slug, mode):
     os.execv(setter, [setter, slug])
 
 
-def next_theme(pool):
+def next_theme(pool, keep_current=False):
     themes = scan()[pool]
     if not themes:
         return 3
@@ -361,6 +361,8 @@ def next_theme(pool):
         current = read_regular(HOME / '.local/state/omarchy/current/theme.name').strip()
     except (OSError, ValueError):
         current = ''
+    if keep_current and current in themes:
+        return 4
     target = themes[(themes.index(current) + 1) % len(themes)] if current in themes else themes[0]
     if target == current:
         return 4
@@ -377,6 +379,19 @@ if __name__ == '__main__':
         sys.exit(apply_theme(*args))
     elif action == 'next-theme' and len(args) == 1 and args[0] in MODES:
         sys.exit(next_theme(args[0]))
+    elif action == 'set-pool' and args in (['scheduled'], ['light'], ['dark']):
+        pool = args[0]
+        settings = read_schedule_input()
+        if not isinstance(settings, dict):
+            sys.exit(2)
+        settings['rotationPool'] = pool
+        CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = CONFIG.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            sys.exit(2)
+        atomic_json(SCHEDULE, settings)
+        if pool != 'scheduled':
+            sys.exit(next_theme(pool, keep_current=True))
     elif action == 'next-wallpaper' and not args:
         command = str(OMARCHY / 'bin/omarchy-theme-bg-next')
         os.execv(command, [command])

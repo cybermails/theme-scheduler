@@ -129,15 +129,15 @@ Item {
     applyProcess.running = true
   }
 
-  function manual(action) {
-    if (applyProcess.running || !root.enabledStateLoaded) return "busy"
+  function manual(action, pool) {
+    if (applyProcess.running || !root.enabledStateLoaded || (action === "set-pool" && catProcess.running)) return "busy"
     let args = []
     applyProcess.manualSlotKey = ""
-    if (action === "next-theme") {
+    if (action === "next-theme" || action === "set-pool") {
       const plan = root.schedulePlan
       const current = ScheduleModel.slot(plan, ScheduleModel.nowMinute())
       if (!current) return "busy"
-      args = [ScheduleModel.poolForPeriod(plan, current.period)]
+      args = [action === "set-pool" ? pool : ScheduleModel.poolForPeriod(plan, current.period)]
       if (root.timerEnabled) applyProcess.manualSlotKey = current.period + ":" + current.boundary + ":" + current.index
     }
     root.manualResult = "working"
@@ -225,10 +225,12 @@ Item {
     property string requestedTheme: ""
     onExited: function(exitCode) {
       if (manualAction) {
-        if (exitCode === 0 && manualSlotKey && root.timerEnabled) root.lastSlotKey = manualSlotKey
-        root.manualResult = exitCode === 0 ? (manualAction === "next-wallpaper" ? "wallpaperDone" : "themeDone")
-                          : manualAction === "next-theme" && exitCode === 3 ? "emptyPool"
+        if ((exitCode === 0 || (manualAction === "set-pool" && exitCode === 4)) && manualSlotKey && root.timerEnabled) root.lastSlotKey = manualSlotKey
+        root.manualResult = exitCode === 0 ? (manualAction === "next-wallpaper" ? "wallpaperDone" : manualAction === "set-pool" ? "poolSaved" : "themeDone")
+                          : manualAction !== "next-wallpaper" && exitCode === 3 ? "emptyPool"
+                          : manualAction === "set-pool" && exitCode === 4 ? "poolAlreadyMatches"
                           : manualAction === "next-theme" && exitCode === 4 ? "singleTheme" : "manualFailed"
+        if (manualAction === "set-pool") root.loadSchedule()
         manualAction = ""
         return
       }
@@ -285,6 +287,10 @@ Item {
 
     function nextWallpaper(): string { return root.manual("next-wallpaper") }
     function nextTheme(): string { return root.manual("next-theme") }
+    function setPool(pool: string): string {
+      if (pool !== "scheduled" && pool !== "light" && pool !== "dark") return "invalid"
+      return root.manual("set-pool", pool)
+    }
 
     function status(): string {
       var now = ScheduleModel.nowMinute()
@@ -299,7 +305,7 @@ Item {
         running: tickTimer.running,
         schedule: schedule ? schedule.boundaries.filter(function(e) { return !e.dayOffset }) : [],
         intervalMinutes: schedule ? schedule.intervalMinutes : null,
-        manualResult: root.manualResult,
+        manualResult: catProcess.running && root.manualResult !== "" ? "working" : root.manualResult,
         rotationPool: schedule ? schedule.rotationPool || "scheduled" : "scheduled",
         scheduleMode: schedule ? schedule.mode : "",
         scheduleWarning: schedule ? schedule.warning : "",

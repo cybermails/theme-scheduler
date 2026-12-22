@@ -89,6 +89,24 @@ with tempfile.TemporaryDirectory() as directory:
             current.write_text('test-day\n')
             assert ipc('nextTheme') == 'working'
             await_status(lambda s: s['manualResult'] == 'singleTheme' and not s['enabled'])
+            assert ipc('setPool', 'dark') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'dark' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['iconPeriod'] == 'night'
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night']
+            current.write_text('test-night\n')
+            assert ipc('setPool', 'light') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'light' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['iconPeriod'] == 'day'
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night', 'test-day']
+            current.write_text('test-day\n')
+            assert ipc('setPool', 'light') == 'working'
+            await_status(lambda s: s['manualResult'] == 'poolAlreadyMatches')
+            assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night', 'test-day']
+            assert ipc('setPool', 'scheduled') == 'working'
+            status = await_status(lambda s: s['rotationPool'] == 'scheduled' and s['manualResult'] == 'poolSaved')
+            assert not status['enabled'] and status['intervalMinutes'] == 30
+            saved = json.loads(settings.read_text())
+            assert saved == {'rotationPool': 'scheduled'}, saved
             (base / 'calls').unlink()
             assert ipc('setEnabled', 'true') == 'enabling'
             enabled_file = base / 'state' / 'omarchy' / TARGET / 'enabled.json'

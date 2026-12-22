@@ -2,9 +2,9 @@
 
 Rotate light themes by day and dark themes by night, or stick to one palette all day. Change the theme or wallpaper from the tray without waiting for the next switch.
 
-| Fixed schedule and quick actions | Sunrise / sunset with Dark only |
+| Fixed schedule and quick actions | Sunrise / sunset |
 | --- | --- |
-| [![Light popup showing the schedule and quick actions](docs/schedule.png)](docs/schedule.png) | [![Dark popup showing sunrise and sunset with Dark only selected](docs/solar.png)](docs/solar.png) |
+| [![Light popup showing the schedule and quick actions](docs/schedule.png)](docs/schedule.png) | [![Dark popup showing the sunrise and sunset schedule](docs/solar.png)](docs/solar.png) |
 
 ## Install
 
@@ -18,7 +18,7 @@ Open the tray drawer and look for the sun or moon. Rotation starts paused. Left-
 
 ## Schedule and quick actions
 
-- **Scheduled** rotates light themes from 08:00 and dark themes from 18:00 by default, switching every 30 minutes. **Light only** and **Dark only** keep one pool all day and night.
+- **Scheduled** rotates light themes from 08:00 and dark themes from 18:00 by default, switching every 30 minutes. Selecting **Light only** or **Dark only** saves that pool immediately and switches once if the current theme doesn't qualify. It doesn't unpause automatic rotation. Choose **Scheduled** to show the saved day and night settings again.
 - Choose **Fixed times** or **Sunrise / sunset**, then click **Save schedule**. Sunrise and sunset are estimated offline from the date and your time zone's reference location. No coordinates are needed. The times may differ elsewhere in the same zone. When an estimate isn't available, the plugin uses your fixed fallback times.
 - **Next wallpaper** changes the background within the current theme. **Next theme** advances to the next eligible theme in the selected pool. Both work while paused without resuming automatic rotation.
 
