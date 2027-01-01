@@ -4,7 +4,7 @@
   "name": "Theme Cycler",
   "version": "0.4.0",
   "author": "cybermails",
-  "description": "Rotate light themes by day and dark themes by night, with automatic palette detection and a compact tray control.",
+  "description": "Cycle light and dark Omarchy themes at fixed times or by offline sunrise and sunset estimates. Pick a nearby city and switch themes or wallpapers from the tray.",
   "kinds": ["service", "bar-widget"],
   "keepLoaded": true,
   "entryPoints": {
