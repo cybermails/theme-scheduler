@@ -56,10 +56,14 @@ Canvas {
     ctx.closePath(); ctx.fill()
   }
 
-  function sun(ctx, x, y, size) {
+  function sun(ctx, x, y, size, face, rim) {
     ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
+    ctx.fillStyle = rim
     ctx.beginPath(); ctx.arc(0, 0, 9, 0, 2 * Math.PI); ctx.fill()
+    ctx.fillStyle = face
+    ctx.beginPath(); ctx.arc(0, 0, 7.23, 0, 2 * Math.PI); ctx.fill()
     ctx.beginPath(); ctx.lineWidth = 3.4; ctx.lineCap = "round"
+    ctx.strokeStyle = rim
     for (let i = 0; i < 8; ++i) {
       const angle = i * Math.PI / 4
       const dx = Math.cos(angle), dy = Math.sin(angle)
@@ -68,13 +72,18 @@ Canvas {
     ctx.stroke(); ctx.restore()
   }
 
-  function moon(ctx, x, y, size) {
+  function moon(ctx, x, y, size, face, rim) {
     ctx.save(); ctx.translate(x, y); ctx.scale(size, size)
-    ctx.beginPath(); ctx.moveTo(-5, -13)
-    ctx.bezierCurveTo(11, -17, 21, 0, 11, 11)
-    ctx.bezierCurveTo(6, 17, -3, 17, -10, 11)
-    ctx.bezierCurveTo(8, 12, 12, -8, -5, -13)
-    ctx.closePath(); ctx.fill(); ctx.restore()
+    ctx.beginPath(); ctx.moveTo(-5, -12.6)
+    ctx.bezierCurveTo(4.5, -15.8, 14, -9.2, 14, 0)
+    ctx.bezierCurveTo(14, 10.6, 4.3, 16.1, -2.7, 13.8)
+    ctx.quadraticCurveTo(-7.4, 12.7, -10.3, 9)
+    ctx.bezierCurveTo(0.2, 12, 7.8, 4.5, 5.4, -4.4)
+    ctx.quadraticCurveTo(3.0, -10.8, -5, -12.6)
+    ctx.closePath()
+    ctx.fillStyle = face; ctx.fill()
+    ctx.strokeStyle = rim; ctx.lineWidth = 1.27
+    ctx.lineJoin = "round"; ctx.stroke(); ctx.restore()
   }
 
   function star(ctx, x, y, size) {
@@ -101,11 +110,16 @@ Canvas {
     ctx.lineTo(94, 75); ctx.lineTo(77, 51); ctx.lineTo(70, 57); ctx.lineTo(51, 39)
     ctx.lineTo(35, 57); ctx.lineTo(28, 53); ctx.lineTo(7, 75); ctx.lineTo(0, 75)
     ctx.closePath(); ctx.clip()
+    const lightInk = 0.2126 * ink.r + 0.7152 * ink.g + 0.0722 * ink.b > 0.55
     if (period === "night") {
       star(ctx, 47, 12, 5); star(ctx, 46, 26, 3); star(ctx, 87, 37, 4)
-      moon(ctx, 66, 27 + 67 * (1 - rise), 1.02)
+      const face = lightInk ? "#d4e3fa" : "#617ab0"
+      const rim = lightInk ? "#a9c1e7" : "#49618f"
+      moon(ctx, 66, 27 + 67 * (1 - rise), 1.02, face, rim)
     } else if (period === "day") {
-      sun(ctx, 65, 28 + 67 * (1 - rise), 1.05)
+      const face = lightInk ? "#ffc765" : "#f7b645"
+      const rim = lightInk ? "#e9a64b" : "#a35c1b"
+      sun(ctx, 65, 28 + 67 * (1 - rise), 1.05, face, rim)
     }
     ctx.restore()
     landscape(ctx)

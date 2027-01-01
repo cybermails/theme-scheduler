@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as directory:
     plugin = base / 'plugin'
     plugin.mkdir()
     for file in ('Service.qml', 'ScheduleModel.js', 'theme_discovery.py', 'theme_fingerprint.py',
-                 'scheduler_options.py', 'schedule.json'):
+                 'scheduler_options.py', 'solar_cities.json', 'schedule.json'):
         shutil.copyfile(SOURCE / file, plugin / file)
     for name, mode in (('test-day', 'light'), ('test-night', 'dark'), ('unclear', '')):
         theme = base / 'themes' / name
@@ -103,10 +103,35 @@ with tempfile.TemporaryDirectory() as directory:
             await_status(lambda s: s['manualResult'] == 'poolAlreadyMatches')
             assert (base / 'calls').read_text().splitlines() == ['test-day', 'test-night', 'test-day']
             assert ipc('setPool', 'scheduled') == 'working'
-            status = await_status(lambda s: s['rotationPool'] == 'scheduled' and s['manualResult'] == 'poolSaved')
+            status = await_status(lambda s: s['rotationPool'] == 'scheduled' and s['manualResult'] in ('poolSaved', 'poolAlreadyMatches'))
             assert not status['enabled'] and status['intervalMinutes'] == 30
             saved = json.loads(settings.read_text())
             assert saved == {'rotationPool': 'scheduled'}, saved
+            for mode in ('fixed', 'solar'):
+                timing = {'mode': mode, 'dayStart': '09:15', 'nightStart': '21:15',
+                          'intervalMinutes': 45, 'solarCity': 'us-denver'}
+                settings.write_text(json.dumps(timing))
+                assert ipc('reload') == 'reloaded'
+                status = await_status(lambda s: s['intervalMinutes'] == 45 and s['scheduleMode'] == mode)
+                expected = 'day' if status['iconPeriod'] == 'day' else 'night'
+                opposite = 'night' if expected == 'day' else 'day'
+                forced = 'dark' if opposite == 'night' else 'light'
+                current.write_text(f'test-{expected}\n')
+                assert ipc('setPool', forced) == 'working'
+                await_status(lambda s: s['rotationPool'] == forced and s['manualResult'] == 'poolSaved')
+                current.write_text(f'test-{opposite}\n')
+                assert ipc('setPool', 'scheduled') == 'working'
+                status = await_status(lambda s: s['rotationPool'] == 'scheduled' and s['manualResult'] == 'poolSaved')
+                assert (base / 'calls').read_text().splitlines()[-2:] == [f'test-{opposite}', f'test-{expected}'], 'Scheduled did not restore its current pool'
+                assert not status['enabled'] and json.loads(settings.read_text()) == {**timing, 'rotationPool': 'scheduled'}
+                current.write_text(f'test-{expected}\n')
+                before = (base / 'calls').read_text()
+                assert ipc('setPool', 'scheduled') == 'working'
+                await_status(lambda s: s['manualResult'] == 'poolAlreadyMatches')
+                assert (base / 'calls').read_text() == before
+            settings.write_text('{"rotationPool":"scheduled"}')
+            assert ipc('reload') == 'reloaded'
+            await_status(lambda s: s['intervalMinutes'] == 30 and s['scheduleMode'] == 'fixed')
             (base / 'calls').unlink()
             assert ipc('setEnabled', 'true') == 'enabling'
             enabled_file = base / 'state' / 'omarchy' / TARGET / 'enabled.json'

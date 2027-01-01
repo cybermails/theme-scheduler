@@ -54,3 +54,31 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual([e['dayOffset'] for e in result['boundaries']], [-1, -1, 0, 0, 1, 1])
         self.assertNotIn('latitude', result)
         self.assertNotIn('longitude', result)
+
+    def test_city_changes_coordinates_but_not_the_system_clock(self):
+        day, zone = date(2026, 7, 15), ZoneInfo('America/Chicago')
+        settings = {'mode': 'solar', 'solarCity': 'us-denver'}
+        result = build_schedule(settings, day, zone)
+        local_times = [event.strftime('%H:%M') for event in solar_events(day, 39.74, -104.99, zone)]
+        self.assertEqual([row['time'] for row in result['boundaries'] if row['dayOffset'] == 0], local_times)
+        self.assertNotEqual(result['boundaries'], build_schedule({'mode':'solar'}, day, zone)['boundaries'])
+        self.assertEqual(settings['solarCity'], 'us-denver')
+        self.assertNotIn('solarCity', result)
+        self.assertNotIn('us-denver', json.dumps(result))
+
+    def test_fixed_am_pm_is_equivalent_to_existing_settings(self):
+        day = date(2026, 1, 15)
+        legacy = build_schedule({'dayStart':'00:00', 'nightStart':'12:00'}, day)
+        self.assertEqual(build_schedule({'dayStart':'12:00 AM', 'nightStart':'12:00 PM'}, day), legacy)
+        for invalid in ('13:00 PM', '0:00 AM', '12:60 PM', '8:00 PM'):
+            result = build_schedule({'dayStart':invalid, 'nightStart':'20:00'}, day)
+            self.assertIn('8:00 AM and 6:00 PM', result['warning'])
+
+    def test_empty_or_unknown_city_uses_reference_location(self):
+        day, zone = date(2026, 1, 15), ZoneInfo('America/Chicago')
+        original = build_schedule({'mode':'solar'}, day, zone)
+        self.assertEqual(build_schedule({'mode':'solar', 'solarCity':''}, day, zone), original)
+        for invalid in ('obsolete-city', []):
+            result = build_schedule({'mode':'solar', 'solarCity':invalid}, day, zone)
+            self.assertEqual(result['boundaries'], original['boundaries'])
+            self.assertIn('system time zone', result['warning'])

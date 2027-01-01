@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import tomllib
-from scheduler_options import build_schedule, SLUG, TIME
+from scheduler_options import build_schedule, canonical_time, solar_cities, SLUG
 from theme_fingerprint import fingerprint, PREFIX
 
 HOME = Path.home()
@@ -125,6 +125,13 @@ def schedule_settings():
     return build_schedule(settings, date.today())
 
 
+def solar_preview(plan):
+    if plan['mode'] != 'solar':
+        return None
+    times = {row['period']: row['time'] for row in plan['boundaries'] if row['dayOffset'] == 0}
+    return {'sunrise': times['day'], 'sunset': times['night']}
+
+
 def popup_settings():
     try:
         raw = read_schedule_input()
@@ -132,11 +139,21 @@ def popup_settings():
         raw = {}
     if not isinstance(raw, dict):
         raw = {}
-    fixed = build_schedule({**raw, 'mode': 'fixed'}, date.today())
+    today = date.today()
+    cities = solar_cities()
+    city = raw.get('solarCity', '')
+    city_options = sorted(({'value': key, 'label': item['label']} for key, item in cities.items()),
+                          key=lambda item: item['label'].casefold())
+    fixed = build_schedule({**raw, 'mode': 'fixed'}, today)
+    solar = build_schedule({**raw, 'mode': 'solar'}, today)
     settings = {'mode': 'solar' if raw.get('mode') == 'solar' else 'fixed',
                 'dayStart': fixed['boundaries'][0]['time'], 'nightStart': fixed['boundaries'][1]['time'],
                 'intervalMinutes': fixed['intervalMinutes'], 'rotationPool': fixed['rotationPool'], 'excludeThemes': fixed['excludeThemes']}
-    return {'settings': settings, 'warning': schedule_settings()['warning']}
+    if isinstance(city, str) and city in cities:
+        settings['solarCity'] = city
+    unknown = city != '' and 'solarCity' not in settings
+    warning = 'Saved city unavailable; using system time zone.' if unknown else fixed['warning']
+    return {'settings': settings, 'solarTimes': solar_preview(solar), 'cityOptions': city_options, 'warning': warning}
 
 
 def popup_save():
@@ -147,8 +164,9 @@ def popup_save():
     if not isinstance(data, dict) or data.get('mode') not in ('fixed', 'solar'):
         raise ValueError('Choose a schedule mode.')
     dawn, dusk, interval = (data.get(key) for key in ('dayStart', 'nightStart', 'intervalMinutes'))
-    if not all(isinstance(item, str) and TIME.fullmatch(item) for item in (dawn, dusk)) or dawn == dusk:
-        raise ValueError('Enter two different times in 24-hour HH:mm format.')
+    dawn, dusk = canonical_time(dawn), canonical_time(dusk)
+    if not dawn or not dusk or dawn == dusk:
+        raise ValueError('Enter two different times, such as 8:00 AM and 6:00 PM.')
     if type(interval) is not int or not 5 <= interval <= 720:
         raise ValueError('Enter a whole interval between 5 and 720 minutes.')
     pool = data.get('rotationPool', schedule_settings()['rotationPool'])
@@ -156,12 +174,22 @@ def popup_save():
         raise ValueError('Choose a rotation pool.')
     settings = {'rotationPool': pool, 'mode': data['mode'], 'dayStart': dawn, 'nightStart': dusk, 'intervalMinutes': interval,
                 'excludeThemes': schedule_settings()['excludeThemes']}
+    if 'solarCity' in data:
+        city = data['solarCity']
+        if not isinstance(city, str) or (city and city not in solar_cities()):
+            raise ValueError('Choose a city from the list or use the system time zone.')
+    else:
+        city = popup_settings()['settings'].get('solarCity', '')
+    if city:
+        settings['solarCity'] = city
     CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = CONFIG.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ValueError('The local settings directory is not safe to write.')
     atomic_json(SCHEDULE, settings)
-    return {'ok': True, 'settings': settings, 'warning': build_schedule(settings, date.today())['warning']}
+    today = date.today()
+    return {'ok': True, 'settings': settings, 'warning': build_schedule(settings, today)['warning'],
+            'solarTimes': solar_preview(build_schedule({**settings, 'mode': 'solar'}, today))}
 
 
 def luminance(value):
@@ -307,7 +335,7 @@ def review(slug):
     body += 'Choose a rotation, or Ignore to leave it out.'
     try:
         answer = capture([
-            'notify-send', '--app-name=Theme Scheduler', '--expire-time=20000',
+            'notify-send', '--app-name=Theme Cycler', '--expire-time=20000',
             '--action=light=Use as Light', '--action=dark=Use as Dark', '--action=ignore=Ignore',
             'Review new theme: ' + slug, body,
         ], 120).strip()
@@ -379,7 +407,7 @@ if __name__ == '__main__':
         sys.exit(apply_theme(*args))
     elif action == 'next-theme' and len(args) == 1 and args[0] in MODES:
         sys.exit(next_theme(args[0]))
-    elif action == 'set-pool' and args in (['scheduled'], ['light'], ['dark']):
+    elif action == 'set-pool' and args in (['scheduled', 'light'], ['scheduled', 'dark'], ['light'], ['dark']):
         pool = args[0]
         settings = read_schedule_input()
         if not isinstance(settings, dict):
@@ -390,8 +418,7 @@ if __name__ == '__main__':
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
             sys.exit(2)
         atomic_json(SCHEDULE, settings)
-        if pool != 'scheduled':
-            sys.exit(next_theme(pool, keep_current=True))
+        sys.exit(next_theme(args[-1], keep_current=True))
     elif action == 'next-wallpaper' and not args:
         command = str(OMARCHY / 'bin/omarchy-theme-bg-next')
         os.execv(command, [command])
@@ -404,6 +431,8 @@ if __name__ == '__main__':
         print(json.dumps(schedule_settings()))
     elif action == 'popup-settings' and not args:
         print(json.dumps(popup_settings()))
+    elif action == 'popup-solar-preview' and len(args) == 1 and (not args[0] or args[0] in solar_cities()):
+        print(json.dumps({'solarTimes': solar_preview(build_schedule({'mode': 'solar', 'solarCity': args[0]}, date.today()))}))
     elif action == 'popup-save' and not args:
         try:
             print(json.dumps(popup_save()))
