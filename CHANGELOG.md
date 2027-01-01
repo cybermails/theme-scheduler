@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Show and edit schedule times in 12-hour AM/PM format without changing existing schedules.
+- Add an optional offline nearby-city override for sunrise and sunset, with a preview before saving.
+- Rename the display name to Theme Cycler. The plugin ID and repository stay the same.
+- Show today's estimated sunrise and sunset separately from saved fixed times.
+- Move the landscape into the popup header so the settings fit in a shorter popup.
+- Switch to the current light or dark schedule when returning to Scheduled, without resuming paused cycling.
+
 ## 0.3.0
 
 - Switch themes or wallpapers from the popup, even while automatic rotation is paused.

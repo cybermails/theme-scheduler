@@ -1,5 +1,7 @@
 """Validate local settings and calculate optional sunrise/sunset boundaries."""
 import os
+import json
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import datetime, time, timedelta, timezone
@@ -7,7 +9,35 @@ import math
 import re
 
 TIME = re.compile(r'(?:[01]\d|2[0-3]):[0-5]\d')
+TIME_AM_PM = re.compile(r'(0?[1-9]|1[0-2]):([0-5][0-9])\s*(AM|PM)', re.ASCII | re.IGNORECASE)
+
+
+def canonical_time(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if TIME.fullmatch(value):
+        return value
+    match = TIME_AM_PM.fullmatch(value)
+    if match:
+        hour = int(match[1]) % 12 + (12 if match[3].upper() == 'PM' else 0)
+        return f'{hour:02d}:{match[2]}'
+    return None
 SLUG = re.compile(r'[a-z0-9_][a-z0-9._+\-]{0,127}')
+
+_CITIES_PATH = Path(__file__).with_name('solar_cities.json')
+@lru_cache(maxsize=1)
+def solar_cities():
+    try:
+        rows = json.loads(_CITIES_PATH.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(rows, dict):
+        return {}
+    return {key: entry for key, entry in rows.items() if SLUG.fullmatch(key) and isinstance(entry, dict)
+            and isinstance(entry.get('label'), str) and entry['label']
+            and type(entry.get('latitude')) in (int, float) and -90 <= entry['latitude'] <= 90
+            and type(entry.get('longitude')) in (int, float) and -180 <= entry['longitude'] <= 180}
 
 
 def solar_events(day, latitude, longitude, zone=None):
@@ -96,11 +126,11 @@ def build_schedule(settings, day, zone=None):
     if type(interval) is not int or not 5 <= interval <= 720:
         interval = 30
         warning.append('Invalid intervalMinutes; using 30.')
-    dawn, dusk = settings.get('dayStart', '08:00'), settings.get('nightStart', '18:00')
-    if (not all(isinstance(value, str) and TIME.fullmatch(value) for value in (dawn, dusk))
-            or dawn == dusk):
+    dawn = canonical_time(settings.get('dayStart', '08:00'))
+    dusk = canonical_time(settings.get('nightStart', '18:00'))
+    if not dawn or not dusk or dawn == dusk:
         dawn, dusk = '08:00', '18:00'
-        warning.append('Invalid or identical fixed times; using 08:00 and 18:00.')
+        warning.append('Invalid or identical fixed times; using 8:00 AM and 6:00 PM.')
     excluded = settings.get('excludeThemes', [])
     if not isinstance(excluded, list):
         excluded = []
@@ -109,7 +139,11 @@ def build_schedule(settings, day, zone=None):
     mode = settings.get('mode', 'fixed')
     if mode == 'solar':
         zone = zone if zone is not None else local_zone()
-        coords = reference_coordinates(zone)
+        city_id = settings.get('solarCity', '')
+        city = solar_cities().get(city_id) if isinstance(city_id, str) and city_id else None
+        if city_id != '' and not city:
+            warning.append('Saved city unavailable; using system time zone.')
+        coords = (city['latitude'], city['longitude']) if city else reference_coordinates(zone)
         solar = []
         if coords:
             lat, lon = coords
@@ -123,7 +157,10 @@ def build_schedule(settings, day, zone=None):
             boundaries = solar
         else:
             mode = 'fixed'
-            warning.append('Sunrise/sunset unavailable for the system time zone and date; using fixed times.')
+            if city:
+                warning.append('Sunrise/sunset unavailable for the solar city and date; using fixed times.')
+            else:
+                warning.append('Sunrise/sunset unavailable for the system time zone and date; using fixed times.')
     elif mode != 'fixed':
         mode = 'fixed'
         warning.append('Unknown schedule mode; using fixed times.')

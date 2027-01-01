@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Commons as Commons
 import qs.Ui as Ui
+import "ClockFormat.js" as Clock
 
 FocusScope {
   id: root
@@ -13,6 +14,8 @@ FocusScope {
   readonly property color accent: Commons.Color.accent
   property string currentPeriod: ""
   property string currentThemeName: ""
+  property real headerBleed: 0
+  property real headerRadius: 0
   property bool popupOpen: false
   property bool reviewTab: false
   property bool schedulerEnabled: false
@@ -31,6 +34,13 @@ FocusScope {
   property var reviewItems: []
   property int reviewIndex: 0
   property bool solar: false
+  property var solarTimes: null
+  property var cityOptions: []
+  property string solarCity: ""
+  property string savedSolarCity: ""
+  property bool solarPreviewBusy: false
+  signal solarCityRequested(string city)
+  onSolarCityChanged: cityPicker.value = solarCity
   property string rotationPool: "scheduled"
   property string savedDay: "08:00"
   property string savedNight: "18:00"
@@ -40,7 +50,7 @@ FocusScope {
   signal quickRequested(string method)
   signal poolRequested(string pool)
   readonly property var current: reviewItems[reviewIndex] || null
-  implicitHeight: body.implicitHeight
+  implicitHeight: header.height + body.implicitHeight
   signal saveRequested(var values)
   signal rescanRequested()
   signal rotationRequested()
@@ -53,20 +63,21 @@ FocusScope {
   function fill(values) {
     solar = values.mode === "solar"
     rotationPool = values.rotationPool || "scheduled"
-    day.text = values.dayStart
-    night.text = values.nightStart
+    day.text = Clock.toDisplay(values.dayStart)
+    night.text = Clock.toDisplay(values.nightStart)
     savedDay = values.dayStart
     savedNight = values.nightStart
     savedSolar = solar
+    solarCity = values.solarCity || ""
+    savedSolarCity = solarCity
     interval.text = String(values.intervalMinutes)
   }
 
   function save() {
     if (root.settingsBusy || !root.settingsLoaded) return
-    var time = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-    var dawn = day.text.trim(), dusk = night.text.trim(), every = interval.text.trim()
+    var dawn = Clock.toCanonical(day.text), dusk = Clock.toCanonical(night.text), every = interval.text.trim()
     if (root.rotationPool !== "scheduled") { dawn = root.savedDay; dusk = root.savedNight }
-    if (!time.test(dawn) || !time.test(dusk) || dawn === dusk) {
+    if (!dawn || !dusk || dawn === dusk) {
       root.scheduleMessage = t("invalidTime")
       return
     }
@@ -75,6 +86,7 @@ FocusScope {
       return
     }
     var values = { mode: (root.rotationPool === "scheduled" ? root.solar : root.savedSolar) ? "solar" : "fixed", dayStart: dawn, nightStart: dusk, intervalMinutes: Number(every), rotationPool: root.rotationPool }
+    values.solarCity = root.rotationPool === "scheduled" && root.solar ? root.solarCity : root.savedSolarCity
     root.saveRequested(values)
   }
 
@@ -95,8 +107,69 @@ FocusScope {
   component Action: Ui.Button { foreground: root.ink; accent: root.accent; focusable: true }
   component Field: Ui.TextField { foreground: root.ink; accent: root.accent; selectByMouse: true }
 
+  Item {
+    id: header
+    objectName: "schedulerHeader"
+    anchors.top: parent.top
+    width: parent.width
+    height: Math.max(root.style.space(88), headerControls.implicitHeight + root.style.space(12))
+
+    SchedulerLandscape {
+      objectName: "schedulerHeaderArt"
+      anchors.fill: parent
+      anchors.topMargin: -root.headerBleed
+      anchors.leftMargin: -root.headerBleed
+      anchors.rightMargin: -root.headerBleed
+      cornerRadius: root.headerRadius
+      dark: 0.2126 * root.ink.r + 0.7152 * root.ink.g + 0.0722 * root.ink.b > 0.55
+    }
+
+    RowLayout {
+      id: headerControls
+      anchors.fill: parent
+      spacing: root.style.space(8)
+      SchedulerMark {
+        Layout.preferredWidth: root.style.space(40)
+        Layout.preferredHeight: root.style.space(40)
+        ink: root.ink
+        period: root.currentPeriod
+        engaged: root.popupOpen
+        motionDuration: root.style.duration(1300)
+      }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: root.style.space(3)
+        Label {
+          Layout.fillWidth: true
+          text: root.t("title")
+          font.pixelSize: root.style.font.subtitle
+          font.bold: true
+        }
+        Muted {
+          Layout.fillWidth: true
+          text: !root.statusLoaded ? root.t("checking") : root.schedulerEnabled ? root.t("running") : root.t("paused")
+        }
+        Muted {
+          Layout.fillWidth: true
+          text: root.t("currentTheme").arg(root.currentThemeName || root.t("unknownTheme"))
+        }
+      }
+      Action {
+        text: root.schedulerEnabled ? root.t("pause") : root.t("resume")
+        enabled: root.statusLoaded && !root.toggleBusy
+        bordered: true
+        onClicked: root.rotationRequested()
+      }
+      Action { iconText: "\u{F0156}"; tooltipText: root.t("close"); onClicked: root.closeRequested() }
+    }
+  }
+
   Flickable {
-    anchors.fill: parent
+    objectName: "schedulerScroll"
+    anchors.top: header.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     contentWidth: width
     contentHeight: body.implicitHeight
     boundsBehavior: Flickable.StopAtBounds
@@ -107,44 +180,6 @@ FocusScope {
       id: body
       width: parent.width
       spacing: root.style.space(12)
-
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: root.style.space(8)
-        SchedulerMark {
-          Layout.preferredWidth: root.style.space(40)
-          Layout.preferredHeight: root.style.space(40)
-          ink: root.ink
-          period: root.currentPeriod
-          engaged: root.popupOpen
-          motionDuration: root.style.duration(1300)
-        }
-        ColumnLayout {
-          Layout.fillWidth: true
-          spacing: root.style.space(3)
-          Label {
-            Layout.fillWidth: true
-            text: root.t("title")
-            font.pixelSize: root.style.font.subtitle
-            font.bold: true
-          }
-          Muted {
-            Layout.fillWidth: true
-            text: !root.statusLoaded ? root.t("checking") : root.schedulerEnabled ? root.t("running") : root.t("paused")
-          }
-          Muted {
-            Layout.fillWidth: true
-            text: root.t("currentTheme").arg(root.currentThemeName || root.t("unknownTheme"))
-          }
-        }
-        Action {
-          text: root.schedulerEnabled ? root.t("pause") : root.t("resume")
-          enabled: root.statusLoaded && !root.toggleBusy
-          bordered: true
-          onClicked: root.rotationRequested()
-        }
-        Action { iconText: "\u{F0156}"; tooltipText: root.t("close"); onClicked: root.closeRequested() }
-      }
 
       Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.ink; opacity: 0.14 }
 
@@ -191,24 +226,51 @@ FocusScope {
           Action { Layout.fillWidth: true; text: root.t("poolLight"); bordered: true; selected: root.rotationPool === "light"; onClicked: root.poolRequested("light") }
           Action { Layout.fillWidth: true; text: root.t("poolDark"); bordered: true; selected: root.rotationPool === "dark"; onClicked: root.poolRequested("dark") }
         }
+        Muted {
+          visible: root.rotationPool === "scheduled" && root.solar
+          text: root.t("solarLocation")
+        }
+        Ui.SearchableDropdown {
+          id: cityPicker
+          objectName: "solarCityPicker"
+          Layout.fillWidth: true
+          visible: root.rotationPool === "scheduled" && root.solar
+          enabled: root.settingsLoaded && !root.settingsBusy
+          showLabel: false
+          options: [{value: "", label: root.t("systemTimeZone")}].concat(root.cityOptions)
+          placeholderText: root.t("searchCities")
+          Accessible.name: root.t("solarLocation")
+          onChanged: function(city) {
+            if (city === root.solarCity) return
+            root.solarCity = city
+            root.solarCityRequested(city)
+          }
+        }
         GridLayout {
           Layout.fillWidth: true
           columns: 2
           columnSpacing: root.style.space(12)
           rowSpacing: root.style.space(5)
           enabled: root.settingsLoaded && !root.settingsBusy
-          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "fallbackDay" : "dayStart"); Layout.fillWidth: true }
-          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "fallbackNight" : "nightStart"); Layout.fillWidth: true }
-          Field { id: day; visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; Accessible.name: root.t("dayStart"); placeholderText: "08:00"; maximumLength: 5 }
-          Field { id: night; visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; Accessible.name: root.t("nightStart"); placeholderText: "18:00"; maximumLength: 5 }
+          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "sunrise" : "dayStart"); Layout.fillWidth: true }
+          Muted { visible: root.rotationPool === "scheduled"; text: root.t(root.solar ? "sunset" : "nightStart"); Layout.fillWidth: true }
+          Field { id: day; objectName: "fixedDayField"; visible: root.rotationPool === "scheduled" && !root.solar; Layout.fillWidth: true; Accessible.name: root.t("dayStart"); placeholderText: "8:00 AM"; maximumLength: 16 }
+          Field { id: night; objectName: "fixedNightField"; visible: root.rotationPool === "scheduled" && !root.solar; Layout.fillWidth: true; Accessible.name: root.t("nightStart"); placeholderText: "6:00 PM"; maximumLength: 16 }
+          Field { objectName: "solarSunriseField"; visible: root.rotationPool === "scheduled" && root.solar; Layout.fillWidth: true; readOnly: true; Accessible.name: root.t("sunrise"); text: root.solarPreviewBusy ? "…" : root.solarTimes ? Clock.toDisplay(root.solarTimes.sunrise) : root.t("solarUnavailable") }
+          Field { objectName: "solarSunsetField"; visible: root.rotationPool === "scheduled" && root.solar; Layout.fillWidth: true; readOnly: true; Accessible.name: root.t("sunset"); text: root.solarPreviewBusy ? "…" : root.solarTimes ? Clock.toDisplay(root.solarTimes.sunset) : root.t("solarUnavailable") }
           Muted { text: root.t("interval"); Layout.columnSpan: 2; Layout.fillWidth: true }
           Field { id: interval; Layout.columnSpan: 2; Layout.fillWidth: true; Accessible.name: root.t("interval"); placeholderText: "30"; maximumLength: 3; inputMethodHints: Qt.ImhDigitsOnly }
         }
         Muted { visible: root.rotationPool === "scheduled"; Layout.fillWidth: true; text: root.t(root.solar ? "localOnly" : "clockHelp") }
+        Muted {
+          visible: root.settingsLoaded && root.rotationPool === "scheduled" && root.solar && !root.solarPreviewBusy && !root.solarTimes
+          Layout.fillWidth: true
+          text: root.t("solarFallback").arg(Clock.toDisplay(root.savedDay)).arg(Clock.toDisplay(root.savedNight))
+        }
         Muted { Layout.fillWidth: true; visible: root.scheduleMessage !== ""; text: root.scheduleMessage }
         RowLayout {
           Layout.fillWidth: true
-          Muted { Layout.fillWidth: true; text: root.nextSlot ? root.t("next").arg(root.nextSlot) : "" }
+          Muted { objectName: "nextSwitchClock"; Layout.fillWidth: true; text: Clock.toDisplay(root.nextSlot) ? root.t("next").arg(Clock.toDisplay(root.nextSlot)) : "" }
           Action {
             selected: true
             text: root.t(root.settingsBusy ? "saving" : root.rotationPool === "scheduled" ? "saveTiming" : "saveInterval")

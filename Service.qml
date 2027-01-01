@@ -41,8 +41,8 @@ Item {
   }
 
   function showScanNotice(title, body) {
-    Quickshell.execDetached(["notify-send", "--app-name=Theme Scheduler",
-                             "Theme Scheduler: " + title, body])
+    Quickshell.execDetached(["notify-send", "--app-name=Theme Cycler",
+                             "Theme Cycler: " + title, body])
   }
 
   function finishManualScan(result) {
@@ -138,6 +138,7 @@ Item {
       const current = ScheduleModel.slot(plan, ScheduleModel.nowMinute())
       if (!current) return "busy"
       args = [action === "set-pool" ? pool : ScheduleModel.poolForPeriod(plan, current.period)]
+      if (action === "set-pool" && pool === "scheduled") args.push(current.period === "day" ? "light" : "dark")
       if (root.timerEnabled) applyProcess.manualSlotKey = current.period + ":" + current.boundary + ":" + current.index
     }
     root.manualResult = "working"

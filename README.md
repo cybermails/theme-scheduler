@@ -1,6 +1,8 @@
-# Theme Scheduler for Omarchy
+# Theme Cycler for Omarchy
 
 Rotate light themes by day and dark themes by night, or stick to one palette all day. Change the theme or wallpaper from the tray without waiting for the next switch.
+
+Previously called Theme Scheduler. The repository and plugin ID are unchanged.
 
 | Fixed schedule and quick actions | Sunrise / sunset |
 | --- | --- |
@@ -18,14 +20,17 @@ Open the tray drawer and look for the sun or moon. Rotation starts paused. Left-
 
 ## Schedule and quick actions
 
-- **Scheduled** rotates light themes from 08:00 and dark themes from 18:00 by default, switching every 30 minutes. Selecting **Light only** or **Dark only** saves that pool immediately and switches once if the current theme doesn't qualify. It doesn't unpause automatic rotation. Choose **Scheduled** to show the saved day and night settings again.
-- In **Scheduled**, use **Save timing** to save the interval and fixed or sunrise/sunset settings. In a single-pool mode, use **Save interval**. Sunrise and sunset are estimated offline from the date and your time zone's reference location. No coordinates are needed. If an estimate isn't available, the plugin uses your fixed fallback times.
+The popup shows fixed times, sunrise and sunset estimates, and the next switch in AM/PM format.
+
+- **Scheduled** rotates light themes from 8:00 AM and dark themes from 6:00 PM by default, switching every 30 minutes. Choosing any pool switches once if the current theme doesn't qualify, without unpausing automatic rotation. Returning to **Scheduled** uses the current light or dark period and shows your saved day and night settings again.
+- **Sunrise / sunset** shows today's estimates. It uses your system time zone's reference location by default. For a closer estimate, search for a nearby city under **Location for solar estimates**. The times preview immediately; click **Save timing** to keep the city. Pick **System time zone (default)** to clear the override. The city changes where the sun is calculated, not which clock the schedule uses. It stays in your local settings and isn't sent anywhere.
+- Use **Save timing** to keep schedule edits, or **Save interval** in a single-pool mode. If solar times aren't available, Theme Cycler uses your saved **Fixed times**.
 - **Next wallpaper** changes the background within the current theme. **Next theme** advances to the next eligible theme in the selected pool. Both work while paused without resuming automatic rotation.
 - **Current theme** shows what Omarchy is actually using on both popup tabs, even if you switched themes outside the scheduler.
 
 ![Tray icons shown running and paused in light and dark modes](docs/tray-states.png)
 
-The sun marks the light pool; the moon marks the dark pool. Pausing changes the tray icon color. The exact color comes from your Omarchy theme.
+The sun marks the light pool; the moon marks the dark pool. These examples pair each pool with a matching light or dark bar. On your desktop, the icon colors follow the theme Omarchy is using, and pausing changes the icon color.
 
 ## Review themes
 
@@ -43,9 +48,10 @@ Settings live outside the plugin checkout in `${XDG_CONFIG_HOME:-$HOME/.config}/
 | Setting | Default | Values |
 | --- | --- | --- |
 | `mode` | `"fixed"` | `"fixed"` or `"solar"` |
+| `solarCity` | unset | An ID from [`solar_cities.json`](solar_cities.json). Omit it or use `""` for the system time zone. |
 | `rotationPool` | `"scheduled"` | `"scheduled"`, `"light"`, or `"dark"` |
 | `intervalMinutes` | `30` | Whole minutes, 5 to 720. Boundaries take priority. |
-| `dayStart` / `nightStart` | `"08:00"` / `"18:00"` | Distinct 24-hour times. Also used as solar fallbacks. |
+| `dayStart` / `nightStart` | 8:00 AM / 6:00 PM | Two distinct times, such as `"8:00 AM"` and `"6:00 PM"`. Also used as solar fallbacks. Existing `"08:00"` / `"18:00"` values still work; the plugin keeps that format in saved JSON for compatibility. |
 | `excludeThemes` | `[]` | Folder names shown by `omarchy theme list --folders`. |
 
 After a manual edit, run `omarchy-shell io.github.cybermails.theme-scheduler reload`. Use `status` in place of `reload` to see the effective schedule. If the pool is empty, the current theme stays in place.

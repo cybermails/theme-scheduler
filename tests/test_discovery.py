@@ -31,6 +31,59 @@ class DiscoveryTests(unittest.TestCase):
         self.theme('unclear', 'mode = "light"\nbackground = "#141414"\nforeground = "#eeeeee"')
         self.assertEqual(json.loads(self.helper('scan')), {'light':['daylight'], 'dark':['nightfall'], 'pending':['unclear']})
 
+    def test_solar_display_is_separate_from_saved_fixed_times(self):
+        path = self.home / 'config/omarchy/io.github.cybermails.theme-scheduler/schedule.json'
+        path.parent.mkdir(parents=True)
+        settings = {'mode':'fixed', 'dayStart':'03:01', 'nightStart':'23:59', 'intervalMinutes':30}
+        path.write_text(json.dumps(settings))
+        self.env['TZ'] = 'Pacific/Auckland'
+        before = json.loads(self.helper('popup-settings'))
+        self.assertEqual(before['settings']['dayStart'], '03:01')
+        self.assertRegex(before['solarTimes']['sunrise'], r'^\d\d:\d\d$')
+        self.assertNotEqual(before['solarTimes']['sunrise'], '03:01')
+        settings['mode'] = 'solar'
+        path.write_text(json.dumps(settings))
+        plan = json.loads(self.helper('get-schedule'))
+        shown = json.loads(self.helper('popup-settings'))
+        today = {row['period']: row['time'] for row in plan['boundaries'] if row.get('dayOffset') == 0}
+        self.assertEqual(shown['solarTimes'], {'sunrise':today['day'], 'sunset':today['night']})
+        self.assertEqual(shown['settings']['nightStart'], '23:59')
+        subprocess.run(['/usr/bin/python3', '-B', str(HELPER), 'popup-save'],
+                       env=self.env, input=json.dumps(shown['settings']) + '\n',
+                       text=True, check=True, capture_output=True, timeout=8)
+        saved = json.loads(path.read_text())
+        self.assertEqual((saved['dayStart'], saved['nightStart']), ('03:01', '23:59'))
+        self.assertNotIn('solarTimes', saved)
+        self.env['TZ'] = 'Etc/UTC'
+        fallback = json.loads(self.helper('popup-settings'))
+        self.assertIsNone(fallback['solarTimes'])
+        self.assertEqual(fallback['settings']['mode'], 'solar')
+        self.assertEqual(json.loads(self.helper('get-schedule'))['mode'], 'fixed')
+
+    def test_city_preview_does_not_save_and_city_round_trips(self):
+        path = self.home / 'config/omarchy/io.github.cybermails.theme-scheduler/schedule.json'
+        self.env['TZ'] = 'America/Chicago'
+        default = json.loads(self.helper('popup-settings'))
+        self.assertIn({'value':'us-denver', 'label':'Denver, CO, US'}, default['cityOptions'])
+        result = json.loads(self.helper('popup-solar-preview', 'us-denver'))
+        self.assertNotEqual(result['solarTimes'], default['solarTimes'])
+        self.assertFalse(path.exists())
+        form = {**default['settings'], 'mode':'solar', 'solarCity':'us-denver'}
+        args = ['/usr/bin/python3', '-B', str(HELPER), 'popup-save']
+
+        def save(city, check=True):
+            return subprocess.run(args, env=self.env, input=json.dumps({**form, 'solarCity':city}) + '\n',
+                                  text=True, check=check, capture_output=True, timeout=8)
+
+        self.assertEqual(json.loads(save('us-denver').stdout)['solarTimes'], result['solarTimes'])
+        self.assertEqual(json.loads(self.helper('popup-settings'))['settings']['solarCity'], 'us-denver')
+        before = path.read_bytes()
+        self.assertNotEqual(save('../not-a-city', check=False).returncode, 0)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertNotIn('us-denver', self.helper('get-schedule'))
+        self.assertEqual(json.loads(save('').stdout)['solarTimes'], default['solarTimes'])
+        self.assertNotIn('solarCity', json.loads(path.read_text()))
+
     def test_review_saves_explicit_choice(self):
         self.theme('unclear', '')
         fake = self.home / 'notify-send'

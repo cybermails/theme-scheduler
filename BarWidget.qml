@@ -73,6 +73,8 @@ BarWidget {
     if (!root.opened) return
     if (kind === "popup-settings") {
       if (exitCode === 0 && data.settings) {
+        pane.solarTimes = data.solarTimes || null
+        pane.cityOptions = data.cityOptions || []
         pane.fill(data.settings)
         pane.scheduleMessage = data.warning || ""
         pane.settingsLoaded = true
@@ -80,10 +82,15 @@ BarWidget {
     } else if (kind === "popup-save") {
       if (exitCode === 0 && data.ok) {
         if (data.settings) pane.fill(data.settings)
-        reloadProcess.completion = data.warning || pane.t("saved")
+        pane.solarTimes = data.solarTimes || null
+        reloadProcess.completion = pane.solar && pane.rotationPool === "scheduled" && !pane.solarTimes
+            ? pane.t("saved") : (data.warning || pane.t("saved"))
         reloadProcess.command = ipc("reload")
         reloadProcess.running = true
       } else pane.scheduleMessage = data.error || pane.t("saveFailed")
+    } else if (kind === "popup-solar-preview") {
+      pane.solarTimes = exitCode === 0 ? (data.solarTimes || null) : null
+      if (exitCode !== 0) pane.scheduleMessage = pane.t("solarPreviewFailed")
     } else if (kind === "popup-review") {
       if (exitCode === 0 && Array.isArray(data.items)) {
         pane.reviewItems = data.items
@@ -105,7 +112,7 @@ BarWidget {
       } else pane.reviewMessage = pane.t("decisionFailed")
     }
     // A tab change while a request was running must still load the other tab.
-    if ((kind === "popup-settings" && pane.reviewTab) || (kind === "popup-review" && !pane.reviewTab) ||
+    if (((kind === "popup-settings" || kind === "popup-solar-preview") && pane.reviewTab) || (kind === "popup-review" && !pane.reviewTab) ||
         (kind === "popup-decide" && exitCode === 0)) Qt.callLater(root.loadTab)
   }
 
@@ -146,13 +153,16 @@ BarWidget {
     SchedulerPane {
       id: pane
       anchors.fill: parent
+      headerBleed: panel.padding
+      headerRadius: Math.max(0, Style.cornerRadius - Math.max(Border.top(panel.borderSpec), Border.left(panel.borderSpec), Border.right(panel.borderSpec)))
       popupOpen: root.opened
       currentPeriod: root.schedulerStatus.iconPeriod || ""
       currentThemeName: appliedTheme.displayName
       statusLoaded: root.statusLoaded
       schedulerEnabled: root.schedulerEnabled
       toggleBusy: toggleProcess.running || settleTimer.running
-      settingsBusy: (root.busy && (operation.kind === "popup-settings" || operation.kind === "popup-save")) || reloadProcess.running || manualBusy
+      settingsBusy: root.busy || reloadProcess.running || manualBusy
+      solarPreviewBusy: root.busy && operation.kind === "popup-solar-preview"
       reviewBusy: root.busy
       scanning: root.busy && operation.kind === "popup-review"
       nextSlot: root.schedulerStatus.nextChange === "none scheduled" ? "" : (root.schedulerStatus.nextChange || "")
@@ -173,6 +183,10 @@ BarWidget {
         quickProcess.running = true
       }
       onRotationRequested: root.toggleScheduler()
+      onSolarCityRequested: function(city) {
+        pane.scheduleMessage = ""
+        root.run("popup-solar-preview", [city])
+      }
       onSaveRequested: function(values) {
         pane.scheduleMessage = ""
         root.run("popup-save", [], JSON.stringify(values) + "\n")
