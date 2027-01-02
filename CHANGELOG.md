@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Show the pending count on the Theme review button before opening the review tab.
+
+- Keep theme approvals valid across filesystem device renumbering at reboot. Existing approvals in the old format may need one last review; ignored themes stay ignored.
+
 ## 0.4.0
 
 - Show and edit schedule times in 12-hour AM/PM format without changing existing schedules.

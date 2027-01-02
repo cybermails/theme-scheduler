@@ -11,7 +11,7 @@ MAX_TOTAL_BYTES = 256 * 1024 * 1024
 MAX_SECONDS = 3
 DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK
 FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-PREFIX = 'content-v1:'
+PREFIX = 'content-v2:'
 
 
 class Unreviewable(ValueError):
@@ -123,7 +123,9 @@ def fingerprint(sources, deadline=float('inf')):
         else:
             info = os.fstat(fds[-1])
             snapshots.append((parent.joinpath(*parts), metadata(info)))
-            result.record('root-identity', info.st_dev, info.st_ino)
+            # Keep the inode in the saved stamp, but use the device only for
+            # in-scan consistency checks: its number can change at boot.
+            result.record('root-identity', info.st_ino)
             result.walk(fds[-1], 0, skip_checkout)
         finally:
             for fd in reversed(fds):

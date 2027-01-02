@@ -23,6 +23,7 @@
   "close": "Close",
   "schedule": "Schedule",
   "review": "Theme review",
+  "reviewWithCount": "Theme review · %1",
   "fixed": "Fixed times",
   "solar": "Sunrise / sunset",
   "dayStart": "Light starts",
