@@ -26,6 +26,8 @@ FocusScope {
   property bool reviewBusy: false
   property bool scanning: false
   property bool reviewLoaded: false
+  property int pendingReviewCount: 0
+  readonly property int shownReviewCount: reviewLoaded ? reviewItems.length : pendingReviewCount
   property string scheduleMessage: ""
   property string reviewMessage: ""
   property string nextSlot: ""
@@ -194,7 +196,8 @@ FocusScope {
         }
         Action {
           Layout.fillWidth: true
-          text: root.t("review") + (root.reviewLoaded && root.reviewItems.length ? " · " + root.reviewItems.length : "")
+          objectName: "themeReviewButton"
+          text: root.shownReviewCount > 0 ? root.t("reviewWithCount").arg(root.shownReviewCount) : root.t("review")
           selected: root.reviewTab
           onClicked: root.reviewTab = true
         }

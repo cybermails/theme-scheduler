@@ -165,6 +165,7 @@ BarWidget {
       solarPreviewBusy: root.busy && operation.kind === "popup-solar-preview"
       reviewBusy: root.busy
       scanning: root.busy && operation.kind === "popup-review"
+      pendingReviewCount: root.schedulerStatus.discoveryReady ? (root.schedulerStatus.themeCounts?.pending ?? 0) : 0
       nextSlot: root.schedulerStatus.nextChange === "none scheduled" ? "" : (root.schedulerStatus.nextChange || "")
       onReviewTabChanged: root.loadTab()
       onCloseRequested: root.close()
